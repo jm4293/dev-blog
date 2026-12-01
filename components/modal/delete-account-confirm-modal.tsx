@@ -31,7 +31,7 @@ export function DeleteAccountConfirmModal({
       <ul className="space-y-1 text-sm text-muted-foreground">
         <li className="flex items-start gap-2">
           <span className="text-destructive">•</span>
-          <span>모든 북마크가 영구 삭제됩니다</span>
+          <span>모든 즐겨찾기가 영구 삭제됩니다</span>
         </li>
         <li className="flex items-start gap-2">
           <span className="text-destructive">•</span>

@@ -115,7 +115,9 @@ export function NotificationSettings() {
           )}
           <div>
             <p className="text-sm font-medium text-foreground">새 글 알림</p>
-            <p className="text-xs text-muted-foreground">새로운 블로그 글이 등록되면 알림을 받습니다.</p>
+            <p className="text-xs text-muted-foreground">
+              새 글이 올라오면 알림을 받습니다. 켜면 관심 태그·회사만 골라 받을 수도 있어요.
+            </p>
           </div>
         </div>
         <button

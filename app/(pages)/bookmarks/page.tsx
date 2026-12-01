@@ -30,7 +30,7 @@ export default async function BookmarksPage() {
           </h1>
         </header>
 
-        <section aria-label="북마크된 게시글 목록">
+        <section aria-label="즐겨찾기한 게시글 목록">
           <BookmarkContainer />
         </section>
       </HydrationBoundary>

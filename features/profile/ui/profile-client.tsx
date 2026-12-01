@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { LogOut, Trash2 } from 'lucide-react';
+import { LogOut } from 'lucide-react';
 import { useDeleteAccount } from '@/features/auth/hooks/use-delete-account';
 import { useLogout } from '@/features/auth/hooks/use-logout';
 import { ConfirmModal, DeleteAccountConfirmModal } from '@/components/modal';
@@ -28,19 +28,14 @@ export function ProfileClient() {
         </button>
       </div>
 
-      {/* 회원 탈퇴 */}
-      <div className="mb-4 rounded-xl border border-destructive/30 bg-card p-6">
-        <h3 className="mb-1 text-sm font-semibold text-destructive">회원 탈퇴</h3>
-        <p className="mb-4 text-sm text-muted-foreground">
-          회원탈퇴 시 모든 데이터가 영구 삭제되며 복구할 수 없습니다.
-        </p>
+      {/* 회원 탈퇴 — 되돌릴 수 없는 동작이라 로그아웃 버튼과 같은 크기로 나란히 두지 않고 작은 링크로 둔다 */}
+      <div className="mb-4 px-1 text-center">
         <button
           onClick={() => setShowDeleteConfirm(true)}
           disabled={isDeleting || showDeleteConfirm}
-          className="flex w-full items-center justify-center gap-2 rounded-lg border border-destructive/50 px-4 py-2.5 text-sm font-medium text-destructive transition-colors hover:bg-destructive/10 disabled:cursor-not-allowed disabled:opacity-50"
+          className="text-xs text-muted-foreground underline-offset-2 transition-colors hover:text-destructive hover:underline disabled:cursor-not-allowed disabled:opacity-50"
         >
-          <Trash2 className="h-4 w-4" />
-          {isDeleting ? '회원탈퇴 중...' : '회원탈퇴'}
+          {isDeleting ? '회원탈퇴 중...' : '회원 탈퇴'}
         </button>
       </div>
 

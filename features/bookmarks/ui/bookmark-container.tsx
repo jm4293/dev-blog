@@ -41,7 +41,7 @@ export function BookmarkContainer() {
     return (
       <EmptyState
         icon={Heart}
-        title="아직 북마크가 없습니다"
+        title="아직 즐겨찾기한 글이 없습니다"
         description="마음에 드는 게시글에 하트 버튼을 클릭하여 저장하세요."
         actionLabel="포스트 보러 가기 →"
         actionHref="/posts"

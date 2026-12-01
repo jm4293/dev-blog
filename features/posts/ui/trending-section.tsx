@@ -30,7 +30,7 @@ export function TrendingSection({ posts }: TrendingSectionProps) {
           주간 인기글 전체 보기 →
         </Link>
       </div>
-      <p className="mb-4 text-sm text-muted-foreground">최근 일주일간 북마크와 조회가 많았던 글이에요.</p>
+      <p className="mb-4 text-sm text-muted-foreground">최근 일주일간 즐겨찾기와 조회가 많았던 글이에요.</p>
       <PostList posts={posts} layout="scroll" />
     </section>
   );

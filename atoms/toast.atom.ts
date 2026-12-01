@@ -10,13 +10,20 @@ export interface Toast {
 // 토스트 목록 atom
 export const toastsAtom = atom<Toast[]>([]);
 
+let toastSeq = 0;
+
 // 토스트 추가 atom (write-only derived atom)
 export const addToastAtom = atom(null, (get, set, toast: Omit<Toast, 'id'>) => {
-  const id = Date.now().toString();
+  // Date.now()만 쓰면 같은 ms에 연달아 호출될 때 id가 겹치므로 순번을 붙인다
+  const id = `${Date.now()}-${toastSeq++}`;
   const newToast: Toast = { id, ...toast };
 
-  // 기존 토스트 목록에 추가
-  set(toastsAtom, (prev) => [...prev, newToast]);
+  // 같은 내용의 알림이 이미 떠 있으면 쌓지 않고 새것으로 교체한다
+  // (하트를 연달아 누를 때 같은 문구가 여러 줄 쌓여 화면을 가리던 문제)
+  set(toastsAtom, (prev) => [
+    ...prev.filter((item) => !(item.message === toast.message && item.type === toast.type)),
+    newToast,
+  ]);
 
   // 자동 제거
   if (toast.duration !== 0) {

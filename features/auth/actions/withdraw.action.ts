@@ -24,7 +24,7 @@ export async function withdrawAction() {
     const { error: bookmarkError } = await supabase.from('bookmarks').delete().eq('user_id', userId);
 
     if (bookmarkError) {
-      throw new Error('북마크 삭제에 실패했습니다');
+      throw new Error('즐겨찾기 삭제에 실패했습니다');
     }
 
     // 2. Admin 클라이언트로 사용자 계정 삭제
