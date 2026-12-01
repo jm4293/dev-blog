@@ -114,3 +114,34 @@ export async function fetchWeeklyDigest(range: WeekRange): Promise<WeeklyDigest>
     tagStats: topStats(tagCounts, 8),
   };
 }
+
+/**
+ * 주차 목록(/digest)용 — 그 주의 인기 글 제목만 가볍게 조회한다.
+ * 순위 기준은 fetchWeeklyDigest와 같다 (북마크 3점 + 조회 1점, 동점이면 최신순).
+ */
+export async function fetchWeeklyTopTitles(range: WeekRange, limit = 3): Promise<string[]> {
+  const supabase = createSupabaseStaticClient();
+
+  const { data, error } = await supabase
+    .from('posts')
+    .select('title, published_at, view_count, bookmark_count')
+    .gte('published_at', range.start.toISOString())
+    .lte('published_at', range.end.toISOString())
+    .order('published_at', { ascending: false })
+    .limit(MAX_WEEK_POSTS);
+
+  if (error) {
+    throw error;
+  }
+
+  type Row = Pick<Post, 'title' | 'published_at' | 'view_count' | 'bookmark_count'>;
+
+  return ((data as Row[]) || [])
+    .sort(
+      (a, b) =>
+        b.bookmark_count * 3 + b.view_count - (a.bookmark_count * 3 + a.view_count) ||
+        +new Date(b.published_at) - +new Date(a.published_at),
+    )
+    .slice(0, limit)
+    .map((post) => post.title);
+}

@@ -7,10 +7,28 @@ interface PostCardHeaderProps {
   timeDisplay: string;
   /** 있으면 로고/회사명이 해당 회사 랜딩(/companies/[slug])으로 링크됨 */
   companySlug?: string;
+  /** false면 로고·회사명 없이 날짜만 표시 (회사 랜딩처럼 모든 카드가 같은 회사일 때) */
+  showCompany?: boolean;
   children?: React.ReactNode;
 }
 
-export function PostCardHeader({ logoUrl, companyName, timeDisplay, companySlug, children }: PostCardHeaderProps) {
+export function PostCardHeader({
+  logoUrl,
+  companyName,
+  timeDisplay,
+  companySlug,
+  showCompany = true,
+  children,
+}: PostCardHeaderProps) {
+  if (!showCompany) {
+    return (
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <p className="text-xs text-muted-foreground">{timeDisplay}</p>
+        {children}
+      </div>
+    );
+  }
+
   const identity = (
     <>
       <BlogLogoImage

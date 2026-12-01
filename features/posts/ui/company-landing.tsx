@@ -137,7 +137,7 @@ export async function CompanyLanding({ slug, page }: CompanyLandingProps) {
           </div>
         ) : (
           <>
-            <PostList posts={postsData.posts} />
+            <PostList posts={postsData.posts} showCompany={false} />
             <Pagination
               currentPage={postsData.page}
               totalPages={postsData.totalPages}

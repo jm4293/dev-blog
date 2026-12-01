@@ -1,8 +1,14 @@
-'use client';
-
+import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ArrowLeft, Home } from 'lucide-react';
+import { Home } from 'lucide-react';
 import { CosmicBackgroundLazy } from '@/components/background';
+import { BackButton } from '@/components/ui';
+
+// 탭 제목이 사이트 기본 제목으로 나오지 않게 하고, 검색 색인에서도 제외
+export const metadata: Metadata = {
+  title: '페이지를 찾을 수 없습니다',
+  robots: { index: false, follow: true },
+};
 
 export default function NotFound() {
   return (
@@ -13,7 +19,7 @@ export default function NotFound() {
         <div className="space-y-8 text-center">
           <div className="space-y-2">
             <p className="font-mono text-6xl font-bold text-white">404</p>
-            <p className="text-white/60">페이지를 찾을 수 없습니다</p>
+            <h1 className="text-white/60">페이지를 찾을 수 없습니다</h1>
           </div>
 
           <div className="rounded-lg border border-white/15 bg-white/5 p-8 backdrop-blur-sm">
@@ -43,15 +49,7 @@ export default function NotFound() {
             </nav>
           </div>
 
-          <button
-            onClick={() => window.history.back()}
-            className="block w-full rounded-lg border border-white/15 bg-white/5 px-4 py-3 text-center font-semibold text-white/80 backdrop-blur-sm transition-colors hover:border-white/30 hover:bg-white/10 hover:text-white"
-          >
-            <span className="flex items-center justify-center gap-2">
-              <ArrowLeft className="h-4 w-4" />
-              이전 페이지
-            </span>
-          </button>
+          <BackButton className="block w-full rounded-lg border border-white/15 bg-white/5 px-4 py-3 text-center font-semibold text-white/80 backdrop-blur-sm transition-colors hover:border-white/30 hover:bg-white/10 hover:text-white" />
         </div>
       </div>
     </div>

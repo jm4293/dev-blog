@@ -10,6 +10,7 @@ import {
   toISOWeekString,
 } from '@/utils';
 import { CalendarDays } from 'lucide-react';
+import { fetchWeeklyTopTitles } from '@/features/digest';
 
 export const revalidate = 21600; // 6시간 (수집 직후 /api/revalidate로 갱신 — ISR Write 절감)
 
@@ -28,9 +29,12 @@ const breadcrumbSchema = {
   ],
 };
 
-export default function DigestIndexPage() {
+export default async function DigestIndexPage() {
   const weeks = getRecentWeeks(12);
   const currentWeek = toISOWeekString(new Date());
+
+  // 주차 카드에 그 주의 인기 글 1~3위를 미리 보여 준다 (조회 실패한 주는 제목 없이 표시)
+  const topTitlesByWeek = await Promise.all(weeks.map((week) => fetchWeeklyTopTitles(week).catch(() => [])));
 
   return (
     <div className="container mx-auto px-4 py-8">
@@ -44,22 +48,37 @@ export default function DigestIndexPage() {
       {/* data-nosnippet: 검색 스니펫에 주차 목록이 발췌되지 않도록 제외 → meta description이 노출됨 */}
       <section aria-label="주차 목록" data-nosnippet="">
         <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {weeks.map((week) => {
+          {weeks.map((week, index) => {
             const isCurrent = week.week === currentWeek;
+            const topTitles = topTitlesByWeek[index];
             return (
               <li key={week.week}>
                 <Link
                   href={`/digest/${week.week}`}
-                  className="flex items-center gap-3 rounded-xl border border-border bg-card p-5 transition-all hover:-translate-y-0.5 hover:shadow-md"
+                  prefetch={false}
+                  className="flex h-full flex-col gap-3 rounded-xl border border-border bg-card p-5 transition-all hover:-translate-y-0.5 hover:shadow-md"
                 >
-                  <CalendarDays className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
-                  <div>
-                    <p className="font-semibold text-foreground">
-                      {formatWeekLabel(week.week)}
-                      {isCurrent && <span className="ml-2 text-xs font-normal text-muted-foreground">(진행 중)</span>}
-                    </p>
-                    <p className="text-xs text-muted-foreground">{formatWeekRange(week)}</p>
+                  <div className="flex items-center gap-3">
+                    <CalendarDays className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
+                    <div>
+                      <p className="font-semibold text-foreground">
+                        {formatWeekLabel(week.week)}
+                        {isCurrent && <span className="ml-2 text-xs font-normal text-muted-foreground">(진행 중)</span>}
+                      </p>
+                      <p className="text-xs text-muted-foreground">{formatWeekRange(week)}</p>
+                    </div>
                   </div>
+
+                  {topTitles.length > 0 && (
+                    <ol className="space-y-1.5 border-t border-border pt-3">
+                      {topTitles.map((title, rank) => (
+                        <li key={`${rank}-${title}`} className="flex gap-2 text-sm text-muted-foreground">
+                          <span className="w-4 shrink-0 font-semibold text-foreground">{rank + 1}</span>
+                          <span className="line-clamp-1">{title}</span>
+                        </li>
+                      ))}
+                    </ol>
+                  )}
                 </Link>
               </li>
             );

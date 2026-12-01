@@ -14,9 +14,17 @@ interface PostCardProps {
   isViewed?: boolean;
   /** 마지막 방문 이후 발행된 글 — NEW 뱃지 표시 (읽은 글에는 표시하지 않음) */
   isNew?: boolean;
+  /** false면 카드에서 회사 로고·이름을 숨긴다 (회사 랜딩용) */
+  showCompany?: boolean;
 }
 
-export function PostCard({ post, isBookmarked: isBookmarkedProp, isViewed = false, isNew = false }: PostCardProps) {
+export function PostCard({
+  post,
+  isBookmarked: isBookmarkedProp,
+  isViewed = false,
+  isNew = false,
+  showCompany = true,
+}: PostCardProps) {
   const { bookmark, handlePostClick } = usePostCardInteractions(post, isBookmarkedProp);
   const { isBookmarked, isLoading, toggleBookmark } = bookmark;
   // 상대 시간은 클라이언트에서만 계산 — ISR 출력이 재생성마다 달라지는 것을 방지
@@ -29,6 +37,7 @@ export function PostCard({ post, isBookmarked: isBookmarkedProp, isViewed = fals
         companyName={post.company.name}
         timeDisplay={timeDisplay}
         companySlug={slugify(post.company.name_en || post.company.name)}
+        showCompany={showCompany}
       >
         {/* 카드 전체가 링크이므로 하트 버튼은 z-index로 위에 띄워 별도 동작 */}
         <div className="relative z-10">
