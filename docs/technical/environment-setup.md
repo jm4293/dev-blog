@@ -77,41 +77,42 @@ npx tsx -e "const webpush = require('web-push'); console.log(JSON.stringify(webp
 
 ---
 
-## 🚀 2. Vercel 배포 환경 설정
+## 🚀 2. Cloudflare 배포 환경 설정
 
-> Cloudflare Workers 배포 환경의 시크릿·빌드 변수 설정은 [Cloudflare 배포 가이드](./cloudflare-deploy.md)의 「최초 1회 설정」 참조.
+배포는 Cloudflare Workers(OpenNext)로 한다. 상세 절차는 [Cloudflare 배포 가이드](./cloudflare-deploy.md) 참조.
 
-### Vercel 대시보드 설정
+### 공개 값 — `.env.production` (커밋됨)
 
-1. **Vercel 대시보드 접속**
-   - https://vercel.com/dashboard
-   - 프로젝트 선택 → Settings → Environment Variables
+`NEXT_PUBLIC_*` 값은 빌드할 때 브라우저 번들에 그대로 들어가는 공개 값이라 `.env.production`에 커밋해 둔다.
+CI와 Cloudflare 자동 배포(Workers Builds)가 별도 설정 없이 이 파일에서 읽는다.
 
-2. **환경 변수 추가**
+| 변수명                          | 설명                          |
+| ------------------------------- | ----------------------------- |
+| `NEXT_PUBLIC_SITE_URL`          | `https://devblog.kr`          |
+| `NEXT_PUBLIC_SUPABASE_URL`      | Supabase 프로젝트 URL         |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase 공개(publishable) 키 |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY`  | Web Push 공개 키              |
+| `NEXT_PUBLIC_GA_MEASUREMENT_ID` | Google Analytics 측정 ID      |
 
-#### Production 환경 (필수)
+### 시크릿 — Worker 시크릿 (커밋 금지)
 
-| 변수명                          | 값                                 | Environment         |
-| ------------------------------- | ---------------------------------- | ------------------- |
-| `NEXT_PUBLIC_SUPABASE_URL`      | `https://your-project.supabase.co` | Production, Preview |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | `eyJ...`                           | Production, Preview |
-| `SUPABASE_SERVICE_ROLE_KEY`     | `eyJ...` ⚠️ **민감**               | Production          |
-| `CRON_SECRET`                   | `your-secret` ⚠️ **민감**          | Production          |
-| `NEXT_PUBLIC_SITE_URL`          | `https://devblog.kr`               | Production          |
-| `NEXT_PUBLIC_VAPID_PUBLIC_KEY`  | `BOd...`                           | Production          |
-| `VAPID_PRIVATE_KEY`             | `gdj...` ⚠️ **민감**               | Production          |
-| `VAPID_SUBJECT`                 | `mailto:your-email@example.com`    | Production          |
+런타임에만 필요한 민감 값은 Cloudflare Worker 시크릿으로 등록한다 (`npx wrangler secret put <이름>` 또는 `wrangler secret bulk`).
 
-#### Preview/Development 환경 (선택)
+| 변수명                      | 쓰는 곳                                                   |
+| --------------------------- | --------------------------------------------------------- |
+| `SUPABASE_SERVICE_ROLE_KEY` | 알림 발송 등 RLS를 우회하는 서버 API                      |
+| `REVALIDATE_SECRET`         | `/api/revalidate` 인증 (GitHub Secrets와 같은 값)         |
+| `CRON_SECRET`               | `/api/notifications/send` 인증 (GitHub Secrets와 같은 값) |
+| `VAPID_PRIVATE_KEY`         | Web Push 서명                                             |
+| `VAPID_SUBJECT`             | Web Push 발신자 (`mailto:...`)                            |
 
-- Preview: Pull Request 배포 시 사용 (Production과 동일하게 설정 가능)
-- Development: `vercel dev` 명령어 사용 시 (.env.local 우선)
+`OPENAI_API_KEY`는 수집 스크립트(GitHub Actions)에서만 쓰므로 Worker에는 필요 없다.
 
 ### ⚠️ 주의사항
 
-- **NEXT*PUBLIC*\* 변수**: 클라이언트에 노출됨 (브라우저에서 접근 가능)
-- **그 외 변수**: 서버에서만 접근 가능
-- **민감한 정보**: `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET`, `VAPID_PRIVATE_KEY`는 절대 클라이언트에 노출 금지
+- **NEXT*PUBLIC*\* 변수**: 클라이언트에 노출됨 (브라우저에서 접근 가능) — 그래서 커밋해도 된다
+- **그 외 변수**: 서버에서만 접근 가능. `.env.production`에 절대 넣지 않는다
+- 로컬에서 `npm run cf:deploy`로 배포하면 OpenNext가 로컬 `.env`의 값도 Worker에 포함한다. 자동 배포에서는 `.env`가 없으므로 Worker 시크릿이 필수다
 
 ---
 

@@ -8,6 +8,12 @@ const ALLOWED_PATTERN = /^\/(tags|companies|digest)\/[^/]{1,100}$/;
 // 수집 1회당 회사 + 태그 경로가 함께 오므로 여유 있게 (140개 회사 중 1회 수집에 새 글이 있는 곳은 보통 수십 개 이내)
 const MAX_PATHS = 100;
 
+// 페이지 번호 라우트(/tags/x/page/2 등)는 URL을 일일이 받을 수 없으므로, 해당 종류의 경로가 하나라도 오면 라우트 단위로 한 번에 무효화한다
+const PAGED_ROUTES: Record<string, string> = {
+  tags: '/(pages)/tags/[slug]/page/[page]',
+  companies: '/(pages)/companies/[slug]/page/[page]',
+};
+
 function isAllowedPath(path: string): boolean {
   return ALLOWED_EXACT.has(path) || ALLOWED_PATTERN.test(path);
 }
@@ -47,9 +53,15 @@ export async function POST(request: NextRequest) {
   try {
     paths.forEach((path) => revalidatePath(path));
 
+    const pagedRoutes = Object.entries(PAGED_ROUTES)
+      .filter(([kind]) => paths.some((path) => path.startsWith(`/${kind}/`)))
+      .map(([, route]) => route);
+    pagedRoutes.forEach((route) => revalidatePath(route, 'page'));
+
     return NextResponse.json({
       revalidated: true,
       paths,
+      pagedRoutes,
       timestamp: new Date().toISOString(),
     });
   } catch (err) {

@@ -58,3 +58,55 @@ export async function findCompanyBySlug(slug: string): Promise<CompanySummary | 
   const companies = await fetchActiveCompanies();
   return findBySlug(companies, slug, companySlug);
 }
+
+export interface SitemapLastModified {
+  /** 가장 최근에 수집된 글의 시각 (목록 페이지용) */
+  latest?: Date;
+  /** 회사 id → 그 회사의 최신 글 수집 시각 */
+  byCompanyId: Map<string, Date>;
+  /** 태그 이름 → 그 태그가 붙은 최신 글 수집 시각 */
+  byTag: Map<string, Date>;
+}
+
+// 최근 글만 훑어도 활발한 회사·태그의 최신 시각은 모두 잡힌다. 이 범위 밖(오래 글이 없는) 항목은 lastmod를 비운다.
+const SITEMAP_RECENT_POSTS = 1000;
+
+/**
+ * sitemap의 lastmod 계산용 — 페이지 내용이 실제로 바뀐 시각(= 그 목록에 새 글이 수집된 시각)
+ *
+ * lastmod를 sitemap 생성 시각으로 채우면 검색엔진이 값을 신뢰하지 않게 되므로,
+ * 글이 DB에 들어온 시각(created_at)을 기준으로 회사·태그별 최신 시각을 구한다.
+ */
+export async function fetchSitemapLastModified(): Promise<SitemapLastModified> {
+  const supabase = createSupabaseStaticClient();
+
+  const { data, error } = await supabase
+    .from('posts')
+    .select('company_id, tags, created_at')
+    .order('created_at', { ascending: false })
+    .limit(SITEMAP_RECENT_POSTS);
+
+  if (error) {
+    throw error;
+  }
+
+  const result: SitemapLastModified = { byCompanyId: new Map(), byTag: new Map() };
+
+  // created_at 내림차순이므로 처음 만난 값이 곧 최신
+  for (const post of (data as { company_id: string; tags: string[] | null; created_at: string }[]) || []) {
+    const date = new Date(post.created_at);
+    if (Number.isNaN(date.getTime())) continue;
+
+    result.latest ??= date;
+    if (!result.byCompanyId.has(post.company_id)) {
+      result.byCompanyId.set(post.company_id, date);
+    }
+    for (const tag of post.tags || []) {
+      if (!result.byTag.has(tag)) {
+        result.byTag.set(tag, date);
+      }
+    }
+  }
+
+  return result;
+}

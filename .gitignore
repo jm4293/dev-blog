@@ -71,3 +71,4 @@ Thumbs.db
 .open-next/
 .wrangler/
 .dev.vars
+.secrets.tmp

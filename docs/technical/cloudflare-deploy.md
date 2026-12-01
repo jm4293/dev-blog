@@ -37,13 +37,29 @@ CPU 한도를 넘은 요청은 Error 1102로 실패한다. 배포 후 Cloudflare
    - R2는 무료 한도 안에서도 계정에 결제 수단 등록이 필요하다.
 3. D1 생성: `npx wrangler d1 create dev-blog-tag-cache`
    - 배포 시 `database_id`를 요구하면 출력된 ID를 `wrangler.jsonc`의 `d1_databases`에 추가한다.
-4. 환경 변수
-   - 로컬에서 배포하면 OpenNext가 `.env`의 값을 전부 Worker에 포함한다(시크릿 포함). 따로 등록할 필요는 없지만,
-     `.env`의 `REVALIDATE_SECRET`·`CRON_SECRET`이 GitHub Actions Secrets와 같은 값이어야 수집 후 캐시 갱신이 동작한다.
-   - `NEXT_PUBLIC_SITE_URL`은 `.env.production`(커밋됨)이 `https://devblog.kr`로 덮어쓴다.
-5. Workers Builds(Git 연동)로 배포할 때는 `.env`가 없으므로 빌드 환경 변수와 `npx wrangler secret put <이름>`으로 등록한다:
-   `SUPABASE_SERVICE_ROLE_KEY`, `REVALIDATE_SECRET`, `CRON_SECRET`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`
-6. 도메인(devblog.kr)을 Worker에 연결하고, Supabase Auth의 Redirect URL(`/auth/callback`)이 그대로인지 확인한다.
+4. 공개 값(`NEXT_PUBLIC_*`)은 커밋된 `.env.production`에서 읽는다. 따로 등록할 것이 없다.
+5. 런타임 시크릿을 Worker에 등록한다 — 로컬 `.env`에서 필요한 5개만 골라 올린다:
+
+   ```bash
+   grep -E '^(SUPABASE_SERVICE_ROLE_KEY|REVALIDATE_SECRET|CRON_SECRET|VAPID_PRIVATE_KEY|VAPID_SUBJECT)=' .env > .secrets.tmp && npx wrangler secret bulk .secrets.tmp; rm -f .secrets.tmp
+   ```
+
+   `REVALIDATE_SECRET`·`CRON_SECRET`은 GitHub Actions Secrets와 같은 값이어야 수집 후 캐시 갱신·알림 발송이 동작한다.
+
+6. 도메인(devblog.kr)의 네임서버를 Cloudflare로 옮긴다. Worker의 자체 도메인은 `wrangler.jsonc`의 `routes`가 배포 때 연결한다.
+7. Cloudflare → SSL/TLS → Edge Certificates → **Always Use HTTPS**를 켠다.
+
+## 자동 배포 (Workers Builds)
+
+Cloudflare 대시보드 → Workers & Pages → dev-blog → Settings → Builds에서 GitHub 저장소를 연결하면 `main`에 푸시할 때마다 배포된다.
+
+| 설정           | 값                                 |
+| -------------- | ---------------------------------- |
+| Build command  | `npm run cf:build`                 |
+| Deploy command | `npx opennextjs-cloudflare deploy` |
+| Branch         | `main`                             |
+
+빌드 환경에는 `.env`가 없으므로 5번의 Worker 시크릿이 등록돼 있어야 한다.
 
 ## 명령
 
@@ -56,4 +72,5 @@ npm run cf:deploy    # 빌드 + 배포
 ## 알려진 제약
 
 - `proxy.ts`(Node 미들웨어)는 OpenNext Cloudflare에서 실험적 지원이다. 보호 라우트(`/bookmarks`, `/profile`)에서만 실행된다.
-- Push 알림 발송(`/api/notifications/send`, `web-push`)은 Workers 런타임에서 검증하지 않았다.
+- Push 알림 발송(`web-push`)은 로컬 Workers 런타임에서 가짜 구독으로 VAPID 서명·암호화·발송 경로만 확인했다 (푸시 서버가 410으로 응답). 실제 구독자 발송은 수집 워크플로 로그로 확인한다.
+- `proxy.ts`는 Supabase 세션 쿠키 갱신도 맡고 있어 제거하지 않는다 (서버 컴포넌트는 갱신된 쿠키를 저장할 수 없다).

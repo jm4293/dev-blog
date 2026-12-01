@@ -47,20 +47,16 @@ openssl rand -hex 32
 REVALIDATE_SECRET=a1b2c3d4e5f6...  # 방금 생성한 값
 ```
 
-## 3. Vercel 환경 변수 설정
+## 3. Cloudflare Worker 시크릿 설정
 
-> Cloudflare Workers로 배포할 때는 `npx wrangler secret put REVALIDATE_SECRET`으로 등록한다.
-> ISR 캐시 저장소(R2·D1·Durable Object) 구성은 [Cloudflare 배포 가이드](./cloudflare-deploy.md) 참조.
+```bash
+npx wrangler secret put REVALIDATE_SECRET
+```
 
-1. Vercel 대시보드 접속: https://vercel.com/dashboard
-2. 프로젝트 선택 → **Settings** → **Environment Variables**
-3. 다음 변수 추가:
+GitHub Actions Secrets의 `REVALIDATE_SECRET`과 같은 값이어야 한다. 다르면 수집 후 갱신 호출이 401로 실패한다.
+ISR 캐시 저장소(R2·D1·Durable Object) 구성은 [Cloudflare 배포 가이드](./cloudflare-deploy.md) 참조.
 
-| Name                | Value       | Environment                      |
-| ------------------- | ----------- | -------------------------------- |
-| `REVALIDATE_SECRET` | (생성한 값) | Production, Preview, Development |
-
-**중요:** 모든 환경(Production, Preview, Development)에 추가해야 합니다.
+---
 
 ## 4. GitHub Actions Secrets 설정
 
@@ -161,7 +157,7 @@ export function generateStaticParams() {
 ```
 
 Cloudflare Workers 무료 플랜의 요청당 CPU 10ms 한도 때문에 `force-dynamic`(매 요청 렌더링) 대신 ISR로 둔다.
-이 경로들은 `/api/revalidate` 대상이 아니므로 새 글 반영은 최대 6시간 늦을 수 있다.
+`/api/revalidate`에 `/tags/...` 또는 `/companies/...` 경로가 하나라도 오면 해당 종류의 페이지 번호 라우트 전체를 `revalidatePath(route, 'page')`로 함께 무효화한다.
 
 ## 7. 문제 해결
 
