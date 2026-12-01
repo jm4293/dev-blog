@@ -24,6 +24,8 @@ interface BuildPageMetadataInput {
   /** canonical 경로 (예: '/terms', '/tags/react') */
   path: string;
   ogType?: 'website' | 'article';
+  /** 이 페이지 전용 RSS 피드 (예: 태그별·회사별 피드) — 전체 피드와 함께 자동탐지 링크로 노출 */
+  feed?: { path: string; title: string };
 }
 
 /**
@@ -43,7 +45,13 @@ export function serializeJsonLd(schema: unknown): string {
 }
 
 /** 페이지 공통 metadata 생성 — canonical, OG(이미지 포함), 트위터 카드 */
-export function buildPageMetadata({ title, description, path, ogType = 'website' }: BuildPageMetadataInput): Metadata {
+export function buildPageMetadata({
+  title,
+  description,
+  path,
+  ogType = 'website',
+  feed,
+}: BuildPageMetadataInput): Metadata {
   const fullTitle = `${title} - devBlog.kr`;
   const url = `${APP.URL}${path}`;
 
@@ -54,7 +62,12 @@ export function buildPageMetadata({ title, description, path, ogType = 'website'
       canonical: url,
       // 페이지 단위 alternates가 루트 설정을 대체하므로 RSS 자동탐지 링크를 함께 유지
       types: {
-        'application/rss+xml': `${APP.URL}/feed.xml`,
+        'application/rss+xml': feed
+          ? [
+              { url: `${APP.URL}${feed.path}`, title: feed.title },
+              { url: `${APP.URL}/feed.xml`, title: 'devBlog.kr 전체 글' },
+            ]
+          : `${APP.URL}/feed.xml`,
       },
     },
     openGraph: {

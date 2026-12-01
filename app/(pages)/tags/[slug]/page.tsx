@@ -25,6 +25,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     title: `${tag.name} 기술 블로그 글 모음`,
     description: `기업 기술블로그의 ${tag.name} 관련 글 ${tag.usage_count}개를 모았습니다.`,
     path: `/tags/${slugify(tag.name)}`,
+    feed: { path: `/tags/${slugify(tag.name)}/feed.xml`, title: `${tag.name} 새 글` },
   });
 }
 

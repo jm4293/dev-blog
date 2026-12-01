@@ -34,8 +34,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   }
 
   return buildPageMetadata({
-    title: `${company.name} 기술 블로그 최신 글 (${page}페이지)`,
-    description: `${company.name} 기술 블로그 글 모음 ${page}페이지입니다.`,
+    title: `${company.name} 기술블로그 최신 글 모음 (${page}페이지)`,
+    description: `${company.name} 기술블로그 글 모음 ${page}페이지입니다.`,
     path: `/companies/${companySlug(company)}/page/${page}`,
   });
 }

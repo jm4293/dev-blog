@@ -1,9 +1,10 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { APP, serializeJsonLd } from '@/utils';
+import { APP, serializeJsonLd, slugify } from '@/utils';
+import { Rss } from 'lucide-react';
 import { BlogLogoImage } from '@/components/image';
 import { Pagination } from '@/components/pagination';
-import { fetchPosts } from '../services/fetch-posts';
+import { fetchCompanyPosts } from '../services/fetch-posts';
 import { companySlug, findCompanyBySlug } from '../services/fetch-taxonomy';
 import { PostList } from './post-list';
 
@@ -20,7 +21,7 @@ export async function CompanyLanding({ slug, page }: CompanyLandingProps) {
     notFound();
   }
 
-  const postsData = await fetchPosts({ companyId: company.id, page, useStaticClient: true });
+  const postsData = await fetchCompanyPosts(company.id, page);
 
   // 범위를 벗어난 페이지는 404 (글이 아예 없는 회사의 1페이지는 빈 상태로 노출)
   if (page > 1 && postsData.posts.length === 0) {
@@ -29,6 +30,18 @@ export async function CompanyLanding({ slug, page }: CompanyLandingProps) {
 
   const basePath = `/companies/${companySlug(company)}`;
   const canonicalUrl = `${APP.URL}${basePath}`;
+
+  // 이 페이지에 보이는 글에서 자주 나온 태그 — 태그 랜딩으로 이어지는 내부 링크
+  const tagCounts = new Map<string, number>();
+  for (const post of postsData.posts) {
+    for (const tag of post.tags || []) {
+      tagCounts.set(tag, (tagCounts.get(tag) || 0) + 1);
+    }
+  }
+  const topTags = Array.from(tagCounts.entries())
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, 8)
+    .map(([tag]) => tag);
 
   const breadcrumbSchema = {
     '@context': 'https://schema.org',
@@ -43,7 +56,7 @@ export async function CompanyLanding({ slug, page }: CompanyLandingProps) {
   const itemListSchema = {
     '@context': 'https://schema.org',
     '@type': 'ItemList',
-    name: `${company.name} 기술 블로그 글 모음`,
+    name: `${company.name} 기술블로그 글 모음`,
     numberOfItems: postsData.total,
     itemListOrder: 'https://schema.org/ItemListOrderDescending',
     itemListElement: postsData.posts.map((post, index) => ({
@@ -71,7 +84,7 @@ export async function CompanyLanding({ slug, page }: CompanyLandingProps) {
         <div className="flex items-center gap-4">
           <BlogLogoImage logoUrl={company.logo_url} companyName={company.name} width={56} height={56} priority />
           <div>
-            <h1 className="text-2xl font-bold text-foreground md:text-4xl">{company.name} 기술 블로그</h1>
+            <h1 className="text-2xl font-bold text-foreground md:text-4xl">{company.name} 기술블로그</h1>
             <p className="mt-1 text-sm text-muted-foreground">
               총 {postsData.total}개 글 ·{' '}
               <a
@@ -81,11 +94,36 @@ export async function CompanyLanding({ slug, page }: CompanyLandingProps) {
                 className="underline-offset-2 hover:underline"
               >
                 원본 블로그 방문 →
+              </a>{' '}
+              ·{' '}
+              <a
+                href={`${basePath}/feed.xml`}
+                className="inline-flex items-center gap-1 underline-offset-2 hover:underline"
+                title={`${company.name} 새 글을 RSS로 구독`}
+              >
+                <Rss className="h-3.5 w-3.5" aria-hidden />
+                RSS
               </a>
             </p>
           </div>
         </div>
         {company.description && <p className="mt-3 text-muted-foreground">{company.description}</p>}
+
+        {topTags.length > 0 && (
+          <nav aria-label={`${company.name}가 자주 다루는 주제`} className="mt-4 flex flex-wrap items-center gap-2">
+            <span className="text-sm text-muted-foreground">자주 다루는 주제</span>
+            {topTags.map((tag) => (
+              <Link
+                key={tag}
+                href={`/tags/${slugify(tag)}`}
+                prefetch={false}
+                className="rounded-full bg-muted px-3 py-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+              >
+                {tag}
+              </Link>
+            ))}
+          </nav>
+        )}
       </header>
 
       {/* data-nosnippet: 검색 스니펫에 게시글 목록이 발췌되지 않도록 제외 → meta description이 노출됨 */}

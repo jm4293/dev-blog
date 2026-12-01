@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import { createSupabaseServerClient } from '@/supabase/server.supabase';
 import { createSupabaseStaticClient } from '@/supabase/static.supabase';
 import type { Company, Post, PostWithCompany } from '@/supabase/types.supabase';
@@ -164,3 +165,11 @@ export async function fetchPosts({
     hasPrevPage: page > 1,
   };
 }
+
+/**
+ * 회사 랜딩용 글 목록 — generateMetadata(검색 제목·설명)와 페이지 본문이 같은 요청 안에서
+ * 같은 데이터를 쓰므로 React.cache로 한 번만 조회한다.
+ */
+export const fetchCompanyPosts = cache((companyId: string, page: number) =>
+  fetchPosts({ companyId, page, useStaticClient: true }),
+);

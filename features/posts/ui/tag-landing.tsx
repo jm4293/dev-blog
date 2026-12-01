@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { APP, serializeJsonLd, slugify } from '@/utils';
+import { Rss } from 'lucide-react';
 import { Pagination } from '@/components/pagination';
 import { fetchPosts } from '../services/fetch-posts';
 import { findTagBySlug } from '../services/fetch-taxonomy';
@@ -68,7 +69,15 @@ export async function TagLanding({ slug, page }: TagLandingProps) {
         </nav>
         <h1 className="text-2xl font-bold text-foreground md:text-4xl">{tag.name} 글 모음</h1>
         <p className="mt-2 text-muted-foreground">
-          기업 기술블로그의 {tag.name} 관련 글 {postsData.total}개
+          기업 기술블로그의 {tag.name} 관련 글 {postsData.total}개 ·{' '}
+          <a
+            href={`${basePath}/feed.xml`}
+            className="inline-flex items-center gap-1 underline-offset-2 hover:underline"
+            title={`${tag.name} 새 글을 RSS로 구독`}
+          >
+            <Rss className="h-3.5 w-3.5" aria-hidden />
+            RSS
+          </a>
         </p>
       </header>
 
