@@ -53,6 +53,13 @@ const nextConfig = {
   },
   async redirects() {
     return [
+      // www는 대표 주소(devblog.kr)로 통일 — 같은 내용이 두 주소로 색인되는 것을 막는다
+      {
+        source: '/:path*',
+        has: [{ type: 'host', value: 'www.devblog.kr' }],
+        destination: 'https://devblog.kr/:path*',
+        statusCode: 301,
+      },
       // 루트는 /posts로 통일 (기존 proxy.ts의 301을 라우팅 단계로 옮김 — 미들웨어 실행 없이 처리)
       { source: '/', destination: '/posts', statusCode: 301 },
       // 로그인은 별도 페이지가 아니라 모달 — 옛 주소는 모달이 열리는 주소로 보낸다 (?redirect= 는 그대로 전달됨)

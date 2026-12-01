@@ -13,8 +13,6 @@ concurrency:
 jobs:
   quality:
     timeout-minutes: 15
-    # 빌드·타입 검사는 Vercel 배포 파이프라인이 push마다 수행하므로 여기서는 중복하지 않는다.
-    # CI는 Vercel이 하지 않는 검증(ESLint, 향후 테스트)을 담당한다.
     name: 린트 · 타입 검사
     runs-on: ubuntu-latest
 
@@ -36,3 +34,60 @@ jobs:
 
       - name: TypeScript 타입 검사
         run: npm run type-check
+
+  # Cloudflare Workers(OpenNext) 빌드가 되는지, Worker가 무료 플랜 크기 한도(gzip 3MB) 안인지 확인한다.
+  # 배포는 로컬에서 `npm run cf:deploy`로 하므로, 푸시 시점에 빌드를 검증하는 곳은 여기뿐이다.
+  cloudflare-build:
+    timeout-minutes: 15
+    name: Cloudflare 빌드 · Worker 크기
+    runs-on: ubuntu-latest
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+
+    steps:
+      # 빌드가 Supabase에서 회사·태그 목록을 읽으므로 공개 키가 필요하다 (포크 PR에는 시크릿이 없어 건너뜀)
+      - name: 빌드용 환경 변수 확인
+        id: env
+        run: |
+          if [ -n "$NEXT_PUBLIC_SUPABASE_URL" ] && [ -n "$NEXT_PUBLIC_SUPABASE_ANON_KEY" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY 시크릿이 없어 Cloudflare 빌드 검사를 건너뜁니다."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: 저장소 코드 가져오기
+        if: steps.env.outputs.ready == 'true'
+        uses: actions/checkout@v4
+
+      - name: Node.js 20 설치
+        if: steps.env.outputs.ready == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: 패키지 설치
+        if: steps.env.outputs.ready == 'true'
+        run: npm ci
+
+      - name: OpenNext 빌드
+        if: steps.env.outputs.ready == 'true'
+        run: npm run cf:build
+
+      - name: Worker 크기 검사 (gzip 3MB 한도)
+        if: steps.env.outputs.ready == 'true'
+        run: |
+          npx wrangler deploy --dry-run --outdir .wrangler/dry-run | tee dry-run.txt
+          GZIP_KIB=$(grep -oE 'gzip: [0-9.]+ KiB' dry-run.txt | grep -oE '[0-9.]+' | head -1)
+          if [ -z "$GZIP_KIB" ]; then
+            echo "::error::wrangler 출력에서 Worker 크기를 읽지 못했습니다."
+            exit 1
+          fi
+          echo "Worker gzip 크기: ${GZIP_KIB} KiB (한도 3072 KiB)"
+          # 한도에 닿기 전에 알 수 있게 2900 KiB에서 실패시킨다
+          if [ "$(echo "$GZIP_KIB > 2900" | bc)" -eq 1 ]; then
+            echo "::error::Worker가 무료 플랜 한도(3MB)에 근접했습니다: ${GZIP_KIB} KiB"
+            exit 1
+          fi
