@@ -8,6 +8,8 @@ interface LoginCardProps {
   callbackError?: string;
   /** 로그인 완료 후 돌아갈 내부 경로 (예: /bookmarks) */
   next?: string;
+  /** 제목 요소 id — 모달의 aria-labelledby 연결용 */
+  titleId?: string;
 }
 
 const BENEFITS = [
@@ -16,7 +18,7 @@ const BENEFITS = [
   { Icon: Sparkles, text: '관심 태그·회사만 골라서 알림 설정' },
 ];
 
-export function LoginCard({ callbackError, next }: LoginCardProps) {
+export function LoginCard({ callbackError, next, titleId }: LoginCardProps) {
   const { mutate, error, isPending, isSuccess } = useGithubLogin();
 
   // isSuccess 이후에도 GitHub으로 리다이렉트될 때까지 잠깐 머무르므로 계속 진행 중으로 표시
@@ -29,22 +31,24 @@ export function LoginCard({ callbackError, next }: LoginCardProps) {
       : null;
 
   return (
-    <div className="rounded-lg border border-white/15 bg-white/5 p-8 backdrop-blur-sm">
-      <h2 className="mb-2 text-2xl font-semibold text-white">로그인</h2>
-      <p className="mb-6 text-sm text-white/60">GitHub 계정으로 간편하게 시작하세요</p>
+    <div>
+      <h2 id={titleId} className="mb-2 text-2xl font-semibold text-foreground">
+        로그인
+      </h2>
+      <p className="mb-6 text-sm text-muted-foreground">GitHub 계정으로 간편하게 시작하세요</p>
 
       <ul className="mb-6 space-y-3 text-left">
         {BENEFITS.map(({ Icon, text }) => (
-          <li key={text} className="flex items-center gap-3 text-sm text-white/80">
-            <Icon className="h-4 w-4 shrink-0 text-white/50" aria-hidden />
+          <li key={text} className="flex items-center gap-3 text-sm text-foreground">
+            <Icon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
             {text}
           </li>
         ))}
       </ul>
 
       {errorMessage && !isRedirecting && (
-        <div role="alert" className="mb-6 rounded-lg border border-destructive/40 bg-destructive/15 p-4">
-          <p className="text-sm text-destructive-foreground">{errorMessage}</p>
+        <div role="alert" className="mb-6 rounded-lg border border-destructive/40 bg-destructive/10 p-4">
+          <p className="text-sm text-destructive">{errorMessage}</p>
         </div>
       )}
 
@@ -52,7 +56,7 @@ export function LoginCard({ callbackError, next }: LoginCardProps) {
         onClick={() => mutate(next)}
         disabled={isRedirecting}
         aria-busy={isRedirecting}
-        className="flex w-full items-center justify-center gap-2 rounded-lg bg-white px-4 py-3 font-semibold text-black transition-colors hover:bg-white/90 disabled:cursor-not-allowed disabled:opacity-70"
+        className="flex w-full items-center justify-center gap-2 rounded-lg bg-foreground px-4 py-3 font-semibold text-background transition-colors hover:bg-foreground/90 disabled:cursor-not-allowed disabled:opacity-70"
       >
         {isRedirecting ? (
           <>
@@ -74,7 +78,7 @@ export function LoginCard({ callbackError, next }: LoginCardProps) {
       </button>
 
       {/* 진행 상황 안내 — 클릭 후 GitHub 페이지로 넘어가기까지의 공백을 설명 */}
-      <p aria-live="polite" className="mt-3 min-h-4 text-xs text-white/60">
+      <p aria-live="polite" className="mt-3 min-h-4 text-xs text-muted-foreground">
         {isRedirecting ? '잠시 후 GitHub 로그인 페이지로 이동합니다. 새로고침하지 마세요.' : ''}
       </p>
     </div>

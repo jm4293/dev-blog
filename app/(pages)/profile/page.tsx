@@ -20,9 +20,9 @@ export const metadata: Metadata = {
 export default async function ProfilePage() {
   const user = await getUser();
 
-  // 비로그인 시 로그인 페이지로 리다이렉트
+  // 비로그인 시 /posts에서 로그인 모달을 띄운다 (로그인 후 /profile로 복귀)
   if (!user) {
-    redirect('/auth/login?redirect=/profile');
+    redirect('/posts?login=1&redirect=/profile');
   }
 
   return (

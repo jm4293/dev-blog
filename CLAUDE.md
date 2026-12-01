@@ -77,14 +77,15 @@
 
 ### 기술 문서
 
-| 문서                                                           | 설명                             | 대상              |
-| -------------------------------------------------------------- | -------------------------------- | ----------------- |
-| **[기술 스택](./docs/technical/techstack.md)**                 | 사용된 기술 상세 설명            | 기술 이해 필요 시 |
-| **[데이터베이스 스키마](./docs/technical/database-schema.md)** | 테이블 구조, RLS 정책, 쿼리 예시 | DB 작업 시        |
-| **[API 명세](./docs/technical/api-specification.md)**          | REST API 엔드포인트, 요청/응답   | API 추가/수정 시  |
-| **[환경 변수 가이드](./docs/technical/environment-setup.md)**  | .env 설정 및 Vercel 환경 변수    | 환경 설정 시      |
-| **[ISR 설정 가이드](./docs/technical/isr-setup-guide.md)**     | ISR 캐시 갱신 및 성능 최적화     | 성능 개선 시      |
-| **[Push 알림 가이드](./docs/technical/push-notifications.md)** | Web Push 구현 상세               | Push 알림 작업 시 |
+| 문서                                                                | 설명                              | 대상              |
+| ------------------------------------------------------------------- | --------------------------------- | ----------------- |
+| **[기술 스택](./docs/technical/techstack.md)**                      | 사용된 기술 상세 설명             | 기술 이해 필요 시 |
+| **[데이터베이스 스키마](./docs/technical/database-schema.md)**      | 테이블 구조, RLS 정책, 쿼리 예시  | DB 작업 시        |
+| **[API 명세](./docs/technical/api-specification.md)**               | REST API 엔드포인트, 요청/응답    | API 추가/수정 시  |
+| **[환경 변수 가이드](./docs/technical/environment-setup.md)**       | .env 설정 및 Vercel 환경 변수     | 환경 설정 시      |
+| **[Cloudflare 배포 가이드](./docs/technical/cloudflare-deploy.md)** | Workers 무료 한도 대응, 배포 절차 | 배포·번들 작업 시 |
+| **[ISR 설정 가이드](./docs/technical/isr-setup-guide.md)**          | ISR 캐시 갱신 및 성능 최적화      | 성능 개선 시      |
+| **[Push 알림 가이드](./docs/technical/push-notifications.md)**      | Web Push 구현 상세                | Push 알림 작업 시 |
 
 ---
 
@@ -128,7 +129,7 @@ dev-blog/
 ### Backend
 
 - Supabase (PostgreSQL + Auth)
-- Vercel (Hosting + Cron)
+- Cloudflare Workers + OpenNext (Hosting, Vercel에서 이전 중) / GitHub Actions (수집 Cron)
 - OpenAI 6.15.0 (태그 선택)
 
 **상세 내용**: [기술 스택 문서](./docs/technical/techstack.md)

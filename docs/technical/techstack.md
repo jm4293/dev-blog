@@ -12,7 +12,7 @@ devBlog.kr 프로젝트에서 사용된 기술 스택을 상세히 설명합니�
   - 서버 컴포넌트 기반 렌더링
   - 파일 기반 라우팅 (`app/` 디렉토리)
   - API Routes (`app/api/`)
-  - Middleware 지원 (`middleware.ts`)
+  - Proxy(미들웨어) 지원 (`proxy.ts` — 로그인 전용 라우트에서만 실행)
 
 ### 언어
 
@@ -81,11 +81,11 @@ devBlog.kr 프로젝트에서 사용된 기술 스택을 상세히 설명합니�
 
 ### 호스팅
 
-- **Vercel**
-  - Edge Network
-  - 자동 HTTPS
-  - GitHub 연동 CI/CD
-  - 환경 변수 관리
+- **Cloudflare Workers** (OpenNext Cloudflare 어댑터, 무료 플랜) — Vercel Hobby 한도 초과로 이전 중
+  - ISR 캐시: R2(본문) + D1(재검증 기록) + Durable Object(재검증 대기열)
+  - 무료 한도: Worker 3MB(gzip), 요청당 CPU 10ms, 하루 10만 요청
+  - 상세: [Cloudflare 배포 가이드](./cloudflare-deploy.md)
+- **Vercel** (기존 호스팅, 이전 완료 전까지 유지)
 
 ### 모니터링
 
@@ -168,7 +168,7 @@ devBlog.kr 프로젝트에서 사용된 기술 스택을 상세히 설명합니�
 ### Production
 
 - **Domain**: https://devblog.kr
-- **Hosting**: Vercel
+- **Hosting**: Cloudflare Workers (OpenNext) — Vercel에서 이전 중
 - **Environment**: Production
 - **Branch**: `main`
 

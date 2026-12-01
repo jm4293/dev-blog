@@ -66,3 +66,8 @@ Thumbs.db
 # SonarCloud
 .scannerwork/
 
+
+# Cloudflare (OpenNext)
+.open-next/
+.wrangler/
+.dev.vars

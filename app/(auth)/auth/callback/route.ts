@@ -49,8 +49,8 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  // 로그인 실패 시 에러 파라미터 추가
-  const failureResponse = NextResponse.redirect(`${origin}/auth/login?error=auth_failed`);
+  // 로그인 실패 시 /posts에서 로그인 모달을 에러 안내와 함께 다시 띄운다
+  const failureResponse = NextResponse.redirect(`${origin}/posts?login=1&error=auth_failed`);
   failureResponse.cookies.set(AUTH_NEXT_COOKIE, '', { maxAge: 0, path: '/' });
   return failureResponse;
 }

@@ -26,13 +26,13 @@ IT 기업 기술 블로그를 한 곳에서 모아 보는 서비스입니다.
 
 ## 기술 스택
 
-| 분류      | 기술                                           |
-| --------- | ---------------------------------------------- |
-| Frontend  | Next.js (App Router), TypeScript, Tailwind CSS |
-| 상태 관리 | TanStack Query, Jotai                          |
-| Backend   | Supabase (PostgreSQL, GitHub OAuth)            |
-| 수집      | GitHub Actions + RSS 파싱, OpenAI 태그 분류    |
-| 배포      | Vercel                                         |
+| 분류      | 기술                                              |
+| --------- | ------------------------------------------------- |
+| Frontend  | Next.js (App Router), TypeScript, Tailwind CSS    |
+| 상태 관리 | TanStack Query, Jotai                             |
+| Backend   | Supabase (PostgreSQL, GitHub OAuth)               |
+| 수집      | GitHub Actions + RSS 파싱, OpenAI 태그 분류       |
+| 배포      | Cloudflare Workers (OpenNext, Vercel에서 이전 중) |
 
 ## 동작 방식
 

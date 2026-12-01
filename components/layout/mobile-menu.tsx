@@ -7,12 +7,13 @@ import { toggleMobileMenuAtom } from '@/atoms';
 import { useBackClose, useClickOutside } from '@/hooks';
 import { cn, MENU_ITEMS } from '@/utils';
 import { useAtom } from 'jotai';
-import { useUser } from '@/features/auth';
+import { useLoginModal, useUser } from '@/features/auth';
 
 export function MobileMenu() {
   const pathname = usePathname();
   const { data: user } = useUser();
   const isLoggedIn = !!user;
+  const { openLoginModal } = useLoginModal();
 
   const [isOpen, toggle] = useAtom(toggleMobileMenuAtom);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -69,7 +70,14 @@ export function MobileMenu() {
                 'flex items-center justify-between rounded-lg px-4 py-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground/30 focus-visible:ring-offset-1',
                 isActive(item.href) ? 'bg-foreground font-semibold text-background' : 'text-foreground hover:bg-muted',
               )}
-              onClick={toggle}
+              onClick={(event) => {
+                // 비로그인 상태로 로그인 전용 메뉴를 누르면 이동 대신 로그인 모달 (로그인 후 해당 메뉴로 복귀)
+                if (requiresAuth && user === null) {
+                  event.preventDefault();
+                  openLoginModal(item.href);
+                }
+                toggle();
+              }}
             >
               <span>{item.label}</span>
               {showLoginRequired && <span className="text-xs text-muted-foreground opacity-75">(로그인 필요)</span>}

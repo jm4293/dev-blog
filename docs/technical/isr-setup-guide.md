@@ -49,6 +49,9 @@ REVALIDATE_SECRET=a1b2c3d4e5f6...  # 방금 생성한 값
 
 ## 3. Vercel 환경 변수 설정
 
+> Cloudflare Workers로 배포할 때는 `npx wrangler secret put REVALIDATE_SECRET`으로 등록한다.
+> ISR 캐시 저장소(R2·D1·Durable Object) 구성은 [Cloudflare 배포 가이드](./cloudflare-deploy.md) 참조.
+
 1. Vercel 대시보드 접속: https://vercel.com/dashboard
 2. 프로젝트 선택 → **Settings** → **Environment Variables**
 3. 다음 변수 추가:
@@ -136,15 +139,29 @@ curl -X POST "https://devblog.kr/api/revalidate?paths=/posts,/tags,/companies" \
 ### app/(pages)/posts/page.tsx
 
 ```typescript
-// ISR 30분마다 자동 재생성
-export const revalidate = 1800; // 30분 = 1800초
+// 데이터는 6시간 주기 수집으로만 바뀌고, 수집 직후 /api/revalidate로 즉시 갱신된다
+export const revalidate = 21600; // 6시간
 ```
 
 이 설정으로:
 
-- ✅ 30분마다 자동 재생성
+- ✅ 6시간마다 자동 재생성 (안전망)
 - ✅ GitHub Actions 호출 시 즉시 재생성
 - ✅ 사용자는 항상 최신 데이터 확인
+
+### 페이지 번호 라우트 (`/tags/[slug]/page/[page]`, `/companies/[slug]/page/[page]`)
+
+```typescript
+export const revalidate = 21600; // 6시간
+
+// 빌드 시에는 만들지 않고, 요청된 경로만 그때 생성해 캐시한다
+export function generateStaticParams() {
+  return [];
+}
+```
+
+Cloudflare Workers 무료 플랜의 요청당 CPU 10ms 한도 때문에 `force-dynamic`(매 요청 렌더링) 대신 ISR로 둔다.
+이 경로들은 `/api/revalidate` 대상이 아니므로 새 글 반영은 최대 6시간 늦을 수 있다.
 
 ## 7. 문제 해결
 

@@ -18,7 +18,7 @@ interface PostCardProps {
 
 export function PostCard({ post, isBookmarked: isBookmarkedProp, isViewed = false, isNew = false }: PostCardProps) {
   const { bookmark, handlePostClick } = usePostCardInteractions(post, isBookmarkedProp);
-  const { isBookmarked, isLoading, toggleBookmark, showLoginTooltip, loginUrl } = bookmark;
+  const { isBookmarked, isLoading, toggleBookmark, showLoginTooltip, openLogin } = bookmark;
   // 상대 시간은 클라이언트에서만 계산 — ISR 출력이 재생성마다 달라지는 것을 방지
   const timeDisplay = usePostDate(post.published_at);
 
@@ -37,7 +37,7 @@ export function PostCard({ post, isBookmarked: isBookmarkedProp, isViewed = fals
             isLoading={isLoading}
             onToggle={toggleBookmark}
             showLoginTooltip={showLoginTooltip}
-            loginUrl={loginUrl}
+            onLoginClick={openLogin}
           />
         </div>
       </PostCardHeader>

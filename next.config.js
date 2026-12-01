@@ -51,6 +51,21 @@ const nextConfig = {
   experimental: {
     optimizePackageImports: ['lucide-react'],
   },
+  async redirects() {
+    return [
+      // 루트는 /posts로 통일 (기존 proxy.ts의 301을 라우팅 단계로 옮김 — 미들웨어 실행 없이 처리)
+      { source: '/', destination: '/posts', statusCode: 301 },
+      // 로그인은 별도 페이지가 아니라 모달 — 옛 주소는 모달이 열리는 주소로 보낸다 (?redirect= 는 그대로 전달됨)
+      { source: '/auth/login', destination: '/posts?login=1', permanent: false },
+    ];
+  },
+  async rewrites() {
+    return [
+      // OG 이미지를 정적 PNG로 바꾸면서 주소에 .png가 붙었다 — 이미 공유된 링크의 옛 주소도 계속 응답
+      { source: '/opengraph-image', destination: '/opengraph-image.png' },
+      { source: '/twitter-image', destination: '/twitter-image.png' },
+    ];
+  },
   async headers() {
     return [
       {

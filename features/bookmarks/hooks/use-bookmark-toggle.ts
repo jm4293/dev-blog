@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { useToast } from '@/hooks';
-import { useUser } from '@/features/auth';
+import { useLoginModal, useUser } from '@/features/auth';
 import { useAddBookmark, useRemoveBookmark } from './index';
 
 const LOGIN_TOOLTIP_DURATION = 5000;
@@ -25,12 +25,17 @@ export function useBookmarkToggle(postId: string, isBookmarked: boolean) {
 
   useEffect(() => () => clearTimeout(tooltipTimerRef.current), []);
 
+  const { openLoginModal } = useLoginModal();
+
   // 로그인 후 지금 보던 페이지로 돌아오도록 복귀 경로를 함께 전달
-  const loginUrl = `/auth/login?redirect=${encodeURIComponent(pathname)}`;
+  const openLogin = () => {
+    setShowLoginTooltip(false);
+    openLoginModal(pathname);
+  };
 
   const toggleBookmark = () => {
     if (!isLoggedIn) {
-      // 툴팁 안에 로그인 링크가 있으므로 누를 시간을 충분히 준다
+      // 툴팁 안에 로그인 버튼이 있으므로 누를 시간을 충분히 준다
       clearTimeout(tooltipTimerRef.current);
       setShowLoginTooltip(true);
       tooltipTimerRef.current = setTimeout(() => setShowLoginTooltip(false), LOGIN_TOOLTIP_DURATION);
@@ -64,6 +69,6 @@ export function useBookmarkToggle(postId: string, isBookmarked: boolean) {
     isLoading,
     toggleBookmark,
     showLoginTooltip,
-    loginUrl,
+    openLogin,
   };
 }

@@ -1,0 +1,27 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "dev-blog",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS",
+  },
+  "observability": { "enabled": true },
+  "services": [
+    // ISR 재생성 시 Worker가 자기 자신을 호출한다 — service 이름은 위 name과 같아야 한다
+    { "binding": "WORKER_SELF_REFERENCE", "service": "dev-blog" },
+  ],
+  // ISR 페이지 본문 캐시 (R2 무료: 10GB, 쓰기 월 100만 건)
+  "r2_buckets": [{ "binding": "NEXT_INC_CACHE_R2_BUCKET", "bucket_name": "dev-blog-opennext-cache" }],
+  // revalidatePath 기록 (수집 직후 /api/revalidate가 사용)
+  "d1_databases": [{ "binding": "NEXT_TAG_CACHE_D1", "database_name": "dev-blog-tag-cache" }],
+  // 시간 기반 재검증(revalidate = N) 대기열
+  "durable_objects": {
+    "bindings": [{ "name": "NEXT_CACHE_DO_QUEUE", "class_name": "DOQueueHandler" }],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DOQueueHandler"] }],
+  // next/image 최적화 (무료: 월 5,000건 변환)
+  "images": { "binding": "IMAGES" },
+}

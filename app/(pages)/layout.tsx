@@ -1,4 +1,4 @@
-import { LoginToastListener } from '@/features/auth';
+import { LoginModal, LoginToastListener } from '@/features/auth';
 import { LayoutContainer } from '@/components/layout';
 
 export default function PagesLayout({ children }: { children: React.ReactNode }) {
@@ -6,6 +6,7 @@ export default function PagesLayout({ children }: { children: React.ReactNode })
     <LayoutContainer>
       <LoginToastListener />
       {children}
+      <LoginModal />
     </LayoutContainer>
   );
 }

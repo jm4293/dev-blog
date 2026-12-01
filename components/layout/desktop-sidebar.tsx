@@ -6,7 +6,7 @@ import { usePathname } from 'next/navigation';
 import { useTheme } from '@/hooks';
 import { MENU_ITEMS } from '@/utils';
 import { Code2, Moon, Sun } from 'lucide-react';
-import { useUser } from '@/features/auth';
+import { useLoginModal, useUser } from '@/features/auth';
 
 const COLLAPSED_W = 64;
 const EXPANDED_W = 240;
@@ -27,6 +27,7 @@ export function DesktopSidebar() {
   const { theme, toggleTheme } = useTheme();
   const { data: user } = useUser();
   const isLoggedIn = !!user;
+  const { openLoginModal } = useLoginModal();
 
   const sidebarRef = useRef<HTMLDivElement>(null);
   const labelRefs = useRef<(HTMLSpanElement | null)[]>([]);
@@ -143,6 +144,13 @@ export function DesktopSidebar() {
             <Link
               key={item.href}
               href={item.href}
+              onClick={(event) => {
+                // 비로그인 상태로 로그인 전용 메뉴를 누르면 이동 대신 로그인 모달 (로그인 후 해당 메뉴로 복귀)
+                if (requiresAuth && user === null) {
+                  event.preventDefault();
+                  openLoginModal(item.href);
+                }
+              }}
               className={`flex items-center gap-3 overflow-hidden rounded-lg px-3 py-2.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground/30 focus-visible:ring-offset-1 ${
                 active ? 'bg-foreground text-background' : 'text-muted-foreground hover:bg-muted hover:text-foreground'
               }`}

@@ -79,6 +79,8 @@ npx tsx -e "const webpush = require('web-push'); console.log(JSON.stringify(webp
 
 ## 🚀 2. Vercel 배포 환경 설정
 
+> Cloudflare Workers 배포 환경의 시크릿·빌드 변수 설정은 [Cloudflare 배포 가이드](./cloudflare-deploy.md)의 「최초 1회 설정」 참조.
+
 ### Vercel 대시보드 설정
 
 1. **Vercel 대시보드 접속**

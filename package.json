@@ -27,8 +27,11 @@
     "type-check": "tsc --noEmit",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "clean": "rm -rf .next node_modules .turbo",
-    "fetch-posts": "tsx scripts/fetch-posts.ts"
+    "clean": "rm -rf .next .open-next node_modules .turbo",
+    "fetch-posts": "tsx scripts/fetch-posts.ts",
+    "cf:build": "opennextjs-cloudflare build",
+    "cf:preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
+    "cf:deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy"
   },
   "dependencies": {
     "@radix-ui/react-separator": "^1.1.8",
@@ -58,6 +61,7 @@
     "web-push": "^3.6.7"
   },
   "devDependencies": {
+    "@opennextjs/cloudflare": "^1.20.19",
     "@trivago/prettier-plugin-sort-imports": "^6.0.2",
     "@types/node": "^20",
     "@types/react": "^18",
@@ -79,7 +83,8 @@
     "sharp": "^0.35.3",
     "tailwindcss": "^3.4.0",
     "tsx": "^4.19.2",
-    "typescript": "^5"
+    "typescript": "^5",
+    "wrangler": "^4.169.1"
   },
   "lint-staged": {
     "*.{js,jsx,ts,tsx}": [

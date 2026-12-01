@@ -131,7 +131,12 @@ NEXT_PUBLIC_SITE_URL=...
 #### 흐름
 
 ```
-1. 사용자가 "GitHub 로그인" 버튼 클릭
+0. 로그인 모달 열림 (별도 로그인 페이지 없음)
+   - 사이드바/모바일 메뉴의 즐겨찾기·프로필, 하트 툴팁의 로그인 버튼 → useLoginModal().openLoginModal(복귀 경로)
+   - 비로그인으로 /bookmarks·/profile 진입, OAuth 콜백 실패, 옛 /auth/login 주소
+     → /posts?login=1[&redirect=경로][&error=코드] 로 리다이렉트되어 모달이 열림 (읽은 뒤 쿼리는 주소에서 제거)
+   ↓
+1. 모달에서 "GitHub 로그인" 버튼 클릭
    ↓
 2. Supabase Auth → GitHub OAuth 페이지
    ↓
@@ -145,7 +150,7 @@ NEXT_PUBLIC_SITE_URL=...
 #### 상태 관리
 
 - **TanStack Query**: 서버 상태 관리 (주요)
-- **Jotai**: UI 상태만 (모바일 메뉴, 토스트)
+- **Jotai**: UI 상태만 (모바일 메뉴, 토스트, 로그인 모달)
 
 ### 즐겨찾기
 

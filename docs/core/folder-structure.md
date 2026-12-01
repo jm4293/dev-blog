@@ -35,7 +35,9 @@ dev-blog/
 ├── docs/                  # 프로젝트 문서
 ├── .claude/               # Claude Code 설정
 ├── .github/               # GitHub Actions
-├── middleware.ts          # Next.js 미들웨어
+├── proxy.ts               # Next.js proxy(미들웨어) — 로그인 전용 라우트(/bookmarks, /profile) 보호
+├── wrangler.jsonc         # Cloudflare Workers 설정 (R2·D1·DO 바인딩)
+├── open-next.config.ts    # OpenNext Cloudflare 설정 (ISR 캐시)
 ├── CLAUDE.md              # AI Agent 가이드
 └── README.md              # 프로젝트 소개
 ```
@@ -61,8 +63,7 @@ app/
 │
 ├── (auth)/                 # 인증 관련 라우트
 │   └── auth/
-│       ├── callback/       # OAuth 콜백
-│       └── login/          # 로그인 페이지
+│       └── callback/       # OAuth 콜백 (로그인 화면은 페이지가 아니라 모달 — features/auth/ui/login-modal.tsx)
 │
 ├── (pages)/                # 메인 페이지 그룹
 │   ├── layout.tsx          # 공통 레이아웃
@@ -122,8 +123,8 @@ features/
 │
 ├── auth/               # 인증 기능
 │   ├── actions/        # getUser, logout, withdraw
-│   ├── hooks/          # useGitHubLogin, useLogout
-│   └── ui/             # LoginCard, AnimatedBackground
+│   ├── hooks/          # useGithubLogin, useLoginModal, useLogout, useUser
+│   └── ui/             # LoginModal(전역 로그인 모달), LoginCard, LoginToastListener
 │
 ├── bookmarks/          # 즐겨찾기 기능
 │   ├── actions/        # createBookmark, deleteBookmark
@@ -227,7 +228,8 @@ components/
 
 ```
 atoms/
-├── mobileMenu.atom.ts  # 모바일 메뉴 열림/닫힘
+├── mobile-menu.atom.ts # 모바일 메뉴 열림/닫힘
+├── login-modal.atom.ts # 로그인 모달 열림/복귀 경로
 ├── toast.atom.ts       # 토스트 알림 상태
 └── index.ts            # 배럴 export
 ```
