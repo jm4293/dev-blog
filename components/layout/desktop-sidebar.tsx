@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useTheme } from '@/hooks';
 import { MENU_ITEMS } from '@/utils';
-import { Code2, Moon, Sun } from 'lucide-react';
+import { Code2, LogIn, Moon, Sun } from 'lucide-react';
 import { useLoginModal, useUser } from '@/features/auth';
 
 const COLLAPSED_W = 64;
@@ -33,12 +33,15 @@ export function DesktopSidebar() {
   const labelRefs = useRef<(HTMLSpanElement | null)[]>([]);
   const logoLabelRef = useRef<HTMLSpanElement>(null);
   const themeLabelRef = useRef<HTMLSpanElement>(null);
+  const loginLabelRef = useRef<HTMLSpanElement>(null);
 
   const isActive = (href: string) =>
     href === '/posts' ? pathname === '/' || pathname === '/posts' : pathname.startsWith(href);
 
   const getAllLabels = () =>
-    [logoLabelRef.current, ...labelRefs.current.filter(Boolean), themeLabelRef.current].filter(Boolean);
+    [logoLabelRef.current, ...labelRefs.current.filter(Boolean), loginLabelRef.current, themeLabelRef.current].filter(
+      Boolean,
+    );
 
   const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -172,8 +175,25 @@ export function DesktopSidebar() {
         })}
       </nav>
 
-      {/* Bottom: Theme Toggle */}
-      <div className="border-t border-border p-3">
+      {/* Bottom: 로그인(비로그인일 때만) + Theme Toggle */}
+      <div className="space-y-1 border-t border-border p-3">
+        {user === null && (
+          <button
+            onClick={() => openLoginModal(pathname)}
+            className="flex w-full items-center gap-3 overflow-hidden rounded-lg px-3 py-2 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground/30 focus-visible:ring-offset-1"
+            aria-label="로그인"
+            title="로그인"
+          >
+            <LogIn className="h-5 w-5 flex-shrink-0 text-muted-foreground" />
+            <span
+              ref={loginLabelRef}
+              className="overflow-hidden whitespace-nowrap text-sm font-medium text-muted-foreground"
+              style={{ width: 0, opacity: 0 }}
+            >
+              로그인
+            </span>
+          </button>
+        )}
         {theme !== null && (
           <button
             onClick={toggleTheme}

@@ -24,10 +24,7 @@ export function RecentViewPostCard({
   onSelect,
   isBookmarked: isBookmarkedProp,
 }: RecentViewPostCardProps) {
-  const { isBookmarked, isLoading, toggleBookmark, showLoginTooltip, openLogin } = useBookmarkToggle(
-    view.post.id,
-    isBookmarkedProp,
-  );
+  const { isBookmarked, isLoading, toggleBookmark } = useBookmarkToggle(view.post.id, isBookmarkedProp);
   const addRecentView = useAddRecentView();
   const timeDisplay = usePostDate(view.post.published_at);
 
@@ -94,8 +91,6 @@ export function RecentViewPostCard({
                 e.stopPropagation();
                 toggleBookmark();
               }}
-              showLoginTooltip={showLoginTooltip}
-              onLoginClick={openLogin}
             />
           )}
         </PostCardHeader>

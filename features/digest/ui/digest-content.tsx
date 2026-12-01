@@ -71,6 +71,7 @@ export function DigestContent({ digest }: DigestContentProps) {
                   {stat.slug ? (
                     <Link
                       href={`/companies/${stat.slug}`}
+                      prefetch={false}
                       className="text-foreground transition-colors hover:underline"
                     >
                       {stat.name}
@@ -95,6 +96,7 @@ export function DigestContent({ digest }: DigestContentProps) {
                 <li key={stat.name}>
                   <Link
                     href={`/tags/${slugify(stat.name)}`}
+                    prefetch={false}
                     className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/50 px-3 py-1.5 text-xs text-foreground transition-colors hover:bg-muted"
                   >
                     {stat.name}

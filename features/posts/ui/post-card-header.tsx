@@ -34,6 +34,7 @@ export function PostCardHeader({ logoUrl, companyName, timeDisplay, companySlug,
         // 카드 전체를 덮는 원본 링크 오버레이 위에서 클릭되도록 z-10
         <Link
           href={`/companies/${companySlug}`}
+          prefetch={false}
           title={`${companyName} 글 모아보기`}
           className="relative z-10 flex min-w-0 flex-1 items-center gap-3 rounded transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground/30"
         >

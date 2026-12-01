@@ -1,12 +1,9 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { useToast } from '@/hooks';
 import { useLoginModal, useUser } from '@/features/auth';
 import { useAddBookmark, useRemoveBookmark } from './index';
-
-const LOGIN_TOOLTIP_DURATION = 5000;
 
 export function useBookmarkToggle(postId: string, isBookmarked: boolean) {
   const { data: user } = useUser();
@@ -20,25 +17,17 @@ export function useBookmarkToggle(postId: string, isBookmarked: boolean) {
 
   const isLoading = addBookmarkMutation.isPending || removeBookmarkMutation.isPending;
 
-  const [showLoginTooltip, setShowLoginTooltip] = useState(false);
-  const tooltipTimerRef = useRef<ReturnType<typeof setTimeout>>();
-
-  useEffect(() => () => clearTimeout(tooltipTimerRef.current), []);
-
   const { openLoginModal } = useLoginModal();
 
-  // 로그인 후 지금 보던 페이지로 돌아오도록 복귀 경로를 함께 전달
-  const openLogin = () => {
-    setShowLoginTooltip(false);
-    openLoginModal(pathname);
-  };
-
   const toggleBookmark = () => {
+    // 로그인 여부 확인 중(undefined)에는 아무 동작도 하지 않는다
+    if (user === undefined) {
+      return;
+    }
+
+    // 비로그인: 로그인 모달을 바로 연다 (로그인 후 지금 보던 페이지로 복귀)
     if (!isLoggedIn) {
-      // 툴팁 안에 로그인 버튼이 있으므로 누를 시간을 충분히 준다
-      clearTimeout(tooltipTimerRef.current);
-      setShowLoginTooltip(true);
-      tooltipTimerRef.current = setTimeout(() => setShowLoginTooltip(false), LOGIN_TOOLTIP_DURATION);
+      openLoginModal(pathname);
       return;
     }
 
@@ -68,7 +57,5 @@ export function useBookmarkToggle(postId: string, isBookmarked: boolean) {
     isBookmarked,
     isLoading,
     toggleBookmark,
-    showLoginTooltip,
-    openLogin,
   };
 }

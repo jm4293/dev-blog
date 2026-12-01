@@ -24,7 +24,7 @@ export function PaginationPageNumber({ pageNum, isCurrentPage, url, onClick }: P
 
   if (url) {
     return (
-      <Link href={url} className={styles} aria-current={ariaCurrent} aria-label={ariaLabel}>
+      <Link href={url} prefetch={false} className={styles} aria-current={ariaCurrent} aria-label={ariaLabel}>
         {pageNum}
       </Link>
     );

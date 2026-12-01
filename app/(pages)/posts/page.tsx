@@ -48,7 +48,7 @@ export default async function PostPage() {
     '@context': 'https://schema.org',
     '@type': 'ItemList',
     name: '기술블로그 모음',
-    description: '32개 기업 기술블로그의 최신 글 목록',
+    description: '140여 개 기업 기술블로그의 최신 글 목록',
     numberOfItems: postsData.total,
     itemListOrder: 'https://schema.org/ItemListOrderDescending',
     itemListElement: postsData.posts.slice(0, 20).map((post, index) => ({
@@ -76,7 +76,7 @@ export default async function PostPage() {
       />
 
       <header className="mb-6">
-        <h1 className="text-2xl font-bold text-foreground md:text-4xl">포스트</h1>
+        <h1 className="text-2xl font-bold text-foreground md:text-4xl">기업 기술블로그 최신 글</h1>
         <p className="mt-2 text-muted-foreground">여러 기업 기술블로그의 새 글을 한 곳에서 확인하세요.</p>
       </header>
 

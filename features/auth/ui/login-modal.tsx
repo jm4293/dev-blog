@@ -6,7 +6,7 @@ import { loginModalAtom } from '@/atoms';
 import { useFocusTrap } from '@/hooks';
 import { isSafeRedirectPath } from '@/utils';
 import { useAtom, useSetAtom } from 'jotai';
-import { X } from 'lucide-react';
+import { Code2, X } from 'lucide-react';
 import { useUser } from '../hooks/use-user';
 import { LoginCard } from './login-card';
 
@@ -92,8 +92,16 @@ function LoginModalDialog() {
         aria-labelledby={TITLE_ID}
         tabIndex={-1}
         onClick={(event) => event.stopPropagation()}
-        className="relative w-full max-w-md rounded-xl border border-border bg-card p-6 shadow-2xl"
+        className="relative w-full max-w-md animate-fade-in rounded-2xl border border-border bg-card p-7 shadow-2xl"
       >
+        {/* 브랜드 헤더 — 어느 사이트에 로그인하는지 한눈에 보이게 */}
+        <div className="mb-6 flex items-center gap-3">
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-foreground">
+            <Code2 className="h-6 w-6 text-background" aria-hidden="true" />
+          </div>
+          <span className="text-lg font-bold text-foreground">devBlog.kr</span>
+        </div>
+
         <LoginCard titleId={TITLE_ID} callbackError={state.callbackError} next={state.next} />
 
         <button

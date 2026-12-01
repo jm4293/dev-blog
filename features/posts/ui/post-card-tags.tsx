@@ -19,6 +19,8 @@ export function PostCardTags({ tags, linked = true }: PostCardTagsProps) {
           <Link
             key={tag}
             href={`/posts?tags=${encodeURIComponent(tag)}`}
+            // 카드마다 여러 개씩 반복되는 링크 — 미리 불러오면 페이지 하나에 수십 건의 요청이 나간다
+            prefetch={false}
             title={`${tag} 태그 글 모아보기`}
             className="inline-block rounded-full bg-muted px-3 py-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground/30"
           >

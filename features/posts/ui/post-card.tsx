@@ -18,12 +18,12 @@ interface PostCardProps {
 
 export function PostCard({ post, isBookmarked: isBookmarkedProp, isViewed = false, isNew = false }: PostCardProps) {
   const { bookmark, handlePostClick } = usePostCardInteractions(post, isBookmarkedProp);
-  const { isBookmarked, isLoading, toggleBookmark, showLoginTooltip, openLogin } = bookmark;
+  const { isBookmarked, isLoading, toggleBookmark } = bookmark;
   // 상대 시간은 클라이언트에서만 계산 — ISR 출력이 재생성마다 달라지는 것을 방지
   const timeDisplay = usePostDate(post.published_at);
 
   return (
-    <article className="glass-card relative transform rounded-xl p-6 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg">
+    <article className="glass-card relative flex h-full transform flex-col rounded-xl p-6 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg">
       <PostCardHeader
         logoUrl={post.company.logo_url}
         companyName={post.company.name}
@@ -32,13 +32,7 @@ export function PostCard({ post, isBookmarked: isBookmarkedProp, isViewed = fals
       >
         {/* 카드 전체가 링크이므로 하트 버튼은 z-index로 위에 띄워 별도 동작 */}
         <div className="relative z-10">
-          <BookmarkButton
-            isBookmarked={isBookmarked}
-            isLoading={isLoading}
-            onToggle={toggleBookmark}
-            showLoginTooltip={showLoginTooltip}
-            onLoginClick={openLogin}
-          />
+          <BookmarkButton isBookmarked={isBookmarked} isLoading={isLoading} onToggle={toggleBookmark} />
         </div>
       </PostCardHeader>
 
@@ -76,7 +70,10 @@ export function PostCard({ post, isBookmarked: isBookmarkedProp, isViewed = fals
         <p className="mb-4 line-clamp-2 text-sm leading-relaxed text-muted-foreground">{post.summary}</p>
       )}
 
-      <PostCardTags tags={post.tags || []} />
+      {/* 요약 유무와 관계없이 태그 줄이 카드 아래에 맞춰지도록 */}
+      <div className="mt-auto">
+        <PostCardTags tags={post.tags || []} />
+      </div>
     </article>
   );
 }

@@ -51,6 +51,7 @@ export default async function TagsPage() {
                 <li key={tag.id}>
                   <Link
                     href={`/tags/${slugify(tag.name)}`}
+                    prefetch={false}
                     className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-4 py-2 text-sm text-foreground transition-colors hover:bg-muted"
                   >
                     {tag.name}

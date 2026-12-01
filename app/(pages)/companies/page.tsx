@@ -40,6 +40,7 @@ export default async function CompaniesPage() {
             <li key={company.id}>
               <Link
                 href={`/companies/${slugify(company.name_en || company.name)}`}
+                prefetch={false}
                 className="flex h-full items-center gap-3 rounded-xl border border-border bg-card p-4 transition-all hover:-translate-y-0.5 hover:shadow-md"
               >
                 <BlogLogoImage logoUrl={company.logo_url} companyName={company.name} width={40} height={40} />

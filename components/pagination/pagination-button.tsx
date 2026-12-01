@@ -50,7 +50,7 @@ export function PaginationButton({
   // URL이 있고 disabled가 아니면 Link
   if (url && !isDisabled) {
     return (
-      <Link href={url} className={styles} aria-label={ariaLabel}>
+      <Link href={url} prefetch={false} className={styles} aria-label={ariaLabel}>
         {children}
       </Link>
     );
