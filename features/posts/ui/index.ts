@@ -12,3 +12,4 @@ export * from './search-wrapper';
 export * from './searched-selected';
 export * from './tag-landing';
 export * from './trending-section';
+export * from './company-directory';

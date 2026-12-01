@@ -125,7 +125,7 @@ function TagFilterModalInner({
                 <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                   {group.category}
                 </h3>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                   {group.tags.map((tag) => {
                     const isSelected = tempSelectedTags.includes(tag.name);
                     return (
@@ -134,7 +134,7 @@ function TagFilterModalInner({
                         onClick={() => handleTempToggle(tag.name)}
                         aria-pressed={isSelected}
                         className={cn(
-                          'glass-card relative flex items-center justify-center gap-1.5 rounded-xl px-3 py-3 text-sm font-semibold transition-all',
+                          'glass-card relative flex min-w-0 items-center justify-center gap-1.5 break-words rounded-xl px-3 py-3 text-center text-sm font-semibold transition-all',
                           isSelected
                             ? 'text-foreground ring-2 ring-foreground'
                             : 'text-muted-foreground hover:bg-muted/60',

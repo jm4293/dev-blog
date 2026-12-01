@@ -31,7 +31,7 @@ export function TrendingSection({ posts }: TrendingSectionProps) {
         </Link>
       </div>
       <p className="mb-4 text-sm text-muted-foreground">최근 일주일간 북마크와 조회가 많았던 글이에요.</p>
-      <PostList posts={posts} />
+      <PostList posts={posts} layout="scroll" />
     </section>
   );
 }
