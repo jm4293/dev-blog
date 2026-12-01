@@ -37,10 +37,12 @@ CPU 한도를 넘은 요청은 Error 1102로 실패한다. 배포 후 Cloudflare
    - R2는 무료 한도 안에서도 계정에 결제 수단 등록이 필요하다.
 3. D1 생성: `npx wrangler d1 create dev-blog-tag-cache`
    - 배포 시 `database_id`를 요구하면 출력된 ID를 `wrangler.jsonc`의 `d1_databases`에 추가한다.
-4. 런타임 시크릿 등록 (`npx wrangler secret put <이름>`):
+4. 환경 변수
+   - 로컬에서 배포하면 OpenNext가 `.env`의 값을 전부 Worker에 포함한다(시크릿 포함). 따로 등록할 필요는 없지만,
+     `.env`의 `REVALIDATE_SECRET`·`CRON_SECRET`이 GitHub Actions Secrets와 같은 값이어야 수집 후 캐시 갱신이 동작한다.
+   - `NEXT_PUBLIC_SITE_URL`은 `.env.production`(커밋됨)이 `https://devblog.kr`로 덮어쓴다.
+5. Workers Builds(Git 연동)로 배포할 때는 `.env`가 없으므로 빌드 환경 변수와 `npx wrangler secret put <이름>`으로 등록한다:
    `SUPABASE_SERVICE_ROLE_KEY`, `REVALIDATE_SECRET`, `CRON_SECRET`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`
-5. `NEXT_PUBLIC_*` 값은 빌드 시점에 번들에 들어간다. 로컬에서 배포하면 `.env`에서 읽고,
-   Workers Builds(Git 연동)로 배포하면 빌드 환경 변수에 등록한다.
 6. 도메인(devblog.kr)을 Worker에 연결하고, Supabase Auth의 Redirect URL(`/auth/callback`)이 그대로인지 확인한다.
 
 ## 명령

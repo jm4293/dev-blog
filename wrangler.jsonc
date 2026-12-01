@@ -16,7 +16,13 @@
   // ISR 페이지 본문 캐시 (R2 무료: 10GB, 쓰기 월 100만 건)
   "r2_buckets": [{ "binding": "NEXT_INC_CACHE_R2_BUCKET", "bucket_name": "dev-blog-opennext-cache" }],
   // revalidatePath 기록 (수집 직후 /api/revalidate가 사용)
-  "d1_databases": [{ "binding": "NEXT_TAG_CACHE_D1", "database_name": "dev-blog-tag-cache" }],
+  "d1_databases": [
+    {
+      "binding": "NEXT_TAG_CACHE_D1",
+      "database_name": "dev-blog-tag-cache",
+      "database_id": "513ecaeb-4993-4421-935e-ac3f492d81c1",
+    },
+  ],
   // 시간 기반 재검증(revalidate = N) 대기열
   "durable_objects": {
     "bindings": [{ "name": "NEXT_CACHE_DO_QUEUE", "class_name": "DOQueueHandler" }],
