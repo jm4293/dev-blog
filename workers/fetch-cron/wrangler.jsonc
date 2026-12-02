@@ -1,0 +1,21 @@
+{
+  // 수집 워크플로를 정해진 시각에 깨우는 작은 Worker (사이트 Worker `dev-blog`와 별개)
+  // 배포: cd workers/fetch-cron && npx wrangler deploy
+  // 시크릿: npx wrangler secret put GITHUB_TOKEN  (jm4293/dev-blog의 Actions 읽기·쓰기 권한 토큰)
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "dev-blog-fetch-cron",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  "triggers": {
+    // UTC 00:17, 06:17, 12:17, 18:17 = KST 09:17, 15:17, 21:17, 03:17
+    "crons": ["17 0,6,12,18 * * *"],
+  },
+  "vars": {
+    "GITHUB_REPO": "jm4293/dev-blog",
+    "WORKFLOW_FILE": "fetch-posts.yml",
+    "WORKFLOW_REF": "main",
+  },
+}

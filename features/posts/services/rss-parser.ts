@@ -6,6 +6,7 @@
  */
 import * as cheerio from 'cheerio';
 import Parser from 'rss-parser';
+import { isFeedProxyHost } from './feed-proxy-hosts';
 
 const FETCH_TIMEOUT_MS = 15000;
 
@@ -85,12 +86,32 @@ async function fetchWithTimeout(rssUrl: string, headers: Record<string, string>)
   }
 }
 
+/** 사이트의 /api/feed-proxy를 거쳐 피드를 받는다 — 설정(사이트 주소·시크릿)이 없으면 null */
+async function fetchViaSiteProxy(rssUrl: string): Promise<Response | null> {
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL;
+  const secret = process.env.REVALIDATE_SECRET;
+  if (!siteUrl || !secret) {
+    return null;
+  }
+
+  const proxyUrl = `${siteUrl.replace(/\/$/, '')}/api/feed-proxy?url=${encodeURIComponent(rssUrl)}`;
+  return fetchWithTimeout(proxyUrl, { Authorization: `Bearer ${secret}` });
+}
+
 async function fetchFeedXml(rssUrl: string): Promise<string> {
   let response = await fetchWithTimeout(rssUrl, DEFAULT_HEADERS);
 
   // 봇 차단(403/406)은 브라우저 헤더로 1회 재요청
   if (response.status === 403 || response.status === 406) {
     response = await fetchWithTimeout(rssUrl, BROWSER_HEADERS);
+  }
+
+  // 그래도 막히면 수집 서버 IP를 막는 것 — 허용된 호스트에 한해 사이트를 거쳐 받는다
+  if ((response.status === 403 || response.status === 406) && isFeedProxyHost(rssUrl)) {
+    const proxied = await fetchViaSiteProxy(rssUrl);
+    if (proxied) {
+      response = proxied;
+    }
   }
 
   if (!response.ok) {

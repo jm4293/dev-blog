@@ -74,3 +74,27 @@ npm run cf:deploy    # 빌드 + 배포
 - `proxy.ts`(Node 미들웨어)는 OpenNext Cloudflare에서 실험적 지원이다. 보호 라우트(`/bookmarks`, `/profile`)에서만 실행된다.
 - Push 알림 발송(`web-push`)은 로컬 Workers 런타임에서 가짜 구독으로 VAPID 서명·암호화·발송 경로만 확인했다 (푸시 서버가 410으로 응답). 실제 구독자 발송은 수집 워크플로 로그로 확인한다.
 - `proxy.ts`는 Supabase 세션 쿠키 갱신도 맡고 있어 제거하지 않는다 (서버 컴포넌트는 갱신된 쿠키를 저장할 수 없다).
+
+## 수집 크론 Worker (`workers/fetch-cron`)
+
+GitHub Actions의 `schedule`이 며칠씩 건너뛰는 일이 있어(2026-12-01~02에 5회 연속 누락), 수집 워크플로는 별도의 작은 Worker가 깨운다.
+
+- Worker 이름: `dev-blog-fetch-cron` (사이트 Worker `dev-blog`와 별개, 주소 없음)
+- 크론: UTC 00:17 · 06:17 · 12:17 · 18:17 → `fetch-posts.yml`을 `workflow_dispatch`로 실행
+- 시크릿 `GITHUB_TOKEN`: `jm4293/dev-blog`에 Actions 읽기·쓰기 권한만 준 fine-grained 토큰. 만료되면 크론이 실패로 기록되므로 재발급 후 다시 넣는다.
+- 자동 배포 대상이 아니다. 바꾸면 직접 배포한다.
+
+```bash
+cd workers/fetch-cron
+npx wrangler deploy
+npx wrangler secret put GITHUB_TOKEN
+```
+
+GitHub의 `schedule`은 예비로 남아 있고, 최근 3시간 안에 수집이 있었으면 스스로 건너뛴다.
+
+## 피드 우회 (`/api/feed-proxy`)
+
+GitHub Actions의 IP를 막는 블로그(우아한형제들)는 수집 스크립트가 403을 받으면 사이트의 `/api/feed-proxy`를 거쳐 피드를 받는다.
+
+- 인증: `Authorization: Bearer <REVALIDATE_SECRET>`
+- 허용 호스트: `features/posts/services/feed-proxy-hosts.ts`에 적힌 것만. 같은 문제가 있는 블로그가 생기면 여기에 호스트를 추가한다.
