@@ -7,6 +7,7 @@
  * - 허용 호스트(FEED_PROXY_HOSTS)의 https 주소만 요청
  */
 import { NextRequest, NextResponse } from 'next/server';
+import { getCloudflareContext } from '@opennextjs/cloudflare';
 import { isFeedProxyHost } from '@/features/posts/services/feed-proxy-hosts';
 import { secureCompare } from '@/utils/secure-compare';
 
@@ -22,6 +23,40 @@ const BROWSER_HEADERS = {
 
 export const dynamic = 'force-dynamic';
 
+interface FeedProxyBinding {
+  fetch: (input: string) => Promise<Response>;
+}
+
+/**
+ * 한국에서 실행되는 Worker(dev-blog-fetch-cron)에 맡겨 피드를 받는다.
+ * 사이트 Worker는 요청이 들어온 지점(예: 미국)에서 실행되는데, 우아한형제들은 해외 IP를 403으로 막는다.
+ * 바인딩이 없는 환경(로컬 개발)에서는 직접 요청한다.
+ */
+async function fetchFeed(url: string): Promise<Response> {
+  let binding: FeedProxyBinding | undefined;
+  try {
+    binding = (getCloudflareContext().env as { FEED_PROXY?: FeedProxyBinding }).FEED_PROXY;
+  } catch {
+    binding = undefined;
+  }
+
+  if (binding) {
+    return binding.fetch(`https://feed-proxy.internal/?url=${encodeURIComponent(url)}`);
+  }
+
+  const upstream = await fetch(url, {
+    headers: BROWSER_HEADERS,
+    redirect: 'follow',
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+  });
+
+  // 리다이렉트로 허용 호스트를 벗어났으면 내용을 넘기지 않는다
+  if (!isFeedProxyHost(upstream.url)) {
+    return new Response('Redirected to a host that is not allowed', { status: 502 });
+  }
+  return upstream;
+}
+
 export async function GET(request: NextRequest) {
   const authHeader = request.headers.get('authorization');
   const token = authHeader?.startsWith('Bearer ') ? authHeader.substring(7) : null;
@@ -36,16 +71,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const upstream = await fetch(url, {
-      headers: BROWSER_HEADERS,
-      redirect: 'follow',
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-    });
-
-    // 리다이렉트로 허용 호스트를 벗어났으면 내용을 넘기지 않는다
-    if (!isFeedProxyHost(upstream.url)) {
-      return NextResponse.json({ message: 'Redirected to a host that is not allowed' }, { status: 502 });
-    }
+    const upstream = await fetchFeed(url);
 
     const body = await upstream.arrayBuffer();
     if (body.byteLength > MAX_BYTES) {

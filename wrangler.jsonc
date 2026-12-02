@@ -17,6 +17,8 @@
   "services": [
     // ISR 재생성 시 Worker가 자기 자신을 호출한다 — service 이름은 위 name과 같아야 한다
     { "binding": "WORKER_SELF_REFERENCE", "service": "dev-blog" },
+    // 해외 IP를 막는 피드를 한국에서 대신 받아 주는 Worker (workers/fetch-cron) — 이 Worker가 먼저 배포돼 있어야 한다
+    { "binding": "FEED_PROXY", "service": "dev-blog-fetch-cron" },
   ],
   // ISR 페이지 본문 캐시 (R2 무료: 10GB, 쓰기 월 100만 건)
   "r2_buckets": [{ "binding": "NEXT_INC_CACHE_R2_BUCKET", "bucket_name": "dev-blog-opennext-cache" }],

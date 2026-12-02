@@ -97,4 +97,5 @@ GitHub의 `schedule`은 예비로 남아 있고, 최근 3시간 안에 수집이
 GitHub Actions의 IP를 막는 블로그(우아한형제들)는 수집 스크립트가 403을 받으면 사이트의 `/api/feed-proxy`를 거쳐 피드를 받는다.
 
 - 인증: `Authorization: Bearer <REVALIDATE_SECRET>`
-- 허용 호스트: `features/posts/services/feed-proxy-hosts.ts`에 적힌 것만. 같은 문제가 있는 블로그가 생기면 여기에 호스트를 추가한다.
+- 허용 호스트: `features/posts/services/feed-proxy-hosts.ts`에 적힌 것만. 같은 문제가 있는 블로그가 생기면 여기와 `workers/fetch-cron/src/index.js`의 목록에 호스트를 추가하고 크론 Worker를 다시 배포한다.
+- 실제 요청은 사이트 Worker가 아니라 `dev-blog-fetch-cron`이 보낸다(서비스 바인딩 `FEED_PROXY`). 우아한형제들은 해외 IP를 막는데, 사이트 Worker는 요청이 들어온 지점(GitHub Actions면 미국)에서 실행되기 때문이다. 크론 Worker는 `placement.region`으로 한국 근처에서 실행된다.

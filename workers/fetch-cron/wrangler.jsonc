@@ -1,5 +1,6 @@
 {
-  // 수집 워크플로를 정해진 시각에 깨우는 작은 Worker (사이트 Worker `dev-blog`와 별개)
+  // 수집 워크플로를 정해진 시각에 깨우고, 해외 IP를 막는 피드를 한국에서 대신 받아 주는 작은 Worker
+  // (사이트 Worker `dev-blog`와 별개 — 주소가 없고, 사이트 Worker의 서비스 바인딩 FEED_PROXY로만 호출된다)
   // 배포: cd workers/fetch-cron && npx wrangler deploy
   // 시크릿: npx wrangler secret put GITHUB_TOKEN  (jm4293/dev-blog의 Actions 읽기·쓰기 권한 토큰)
   "$schema": "../../node_modules/wrangler/config-schema.json",
@@ -9,6 +10,8 @@
   "workers_dev": false,
   "preview_urls": false,
   "observability": { "enabled": true },
+  // 한국 근처에서 실행 — 우아한형제들 피드는 해외 IP를 403으로 막는다 (피드 우회 요청이 한국에서 나가야 함)
+  "placement": { "region": "aws:ap-northeast-2" },
   "triggers": {
     // UTC 00:17, 06:17, 12:17, 18:17 = KST 09:17, 15:17, 21:17, 03:17
     "crons": ["17 0,6,12,18 * * *"],
