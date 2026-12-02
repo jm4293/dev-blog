@@ -47,10 +47,11 @@ jobs:
       - name: 저장소 코드 가져오기
         uses: actions/checkout@v4
 
-      - name: Node.js 20 설치
+      # wrangler 4는 Node 22.12 이상이 필요하다 (20에서는 크기 검사 단계가 바로 실패)
+      - name: Node.js 22 설치
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
           cache: 'npm'
 
       - name: 패키지 설치
