@@ -58,6 +58,9 @@ export function BlogLogoImage({
         className="h-full w-full object-contain"
         title={title || companyName}
         priority={priority}
+        // 로고는 이미 작은 webp(최대 13KB)라 변환 없이 정적 파일로 바로 내보낸다 —
+        // /_next/image를 거치면 로고 하나마다 Worker 요청이 한 번씩 든다 (무료 플랜 하루 10만 건 한도)
+        unoptimized
         onError={() => setImageError(true)}
         onLoad={() => setIsLoading(false)}
         style={{ opacity: isLoading ? 0 : 1, transition: 'opacity 0.2s ease-in-out' }}

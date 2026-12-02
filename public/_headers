@@ -1,2 +1,6 @@
 /_next/static/*
   Cache-Control: public,max-age=31536000,immutable
+
+# 회사 로고 — 같은 파일명으로 교체될 수 있어 immutable 대신 하루 캐시 + 일주일 stale 허용
+/company_logos/*
+  Cache-Control: public,max-age=86400,stale-while-revalidate=604800
