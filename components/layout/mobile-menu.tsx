@@ -90,7 +90,7 @@ export function MobileMenu() {
             type="button"
             tabIndex={isOpen ? 0 : -1}
             onClick={() => {
-              openLoginModal(pathname);
+              openLoginModal(pathname, 'login_button');
               toggle();
             }}
             className="mt-2 flex w-full items-center justify-center rounded-lg border border-border px-4 py-3 font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground/30 focus-visible:ring-offset-1"

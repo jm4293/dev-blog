@@ -12,9 +12,11 @@ interface PostListProps {
   layout?: 'grid' | 'scroll';
   /** false면 카드의 회사 로고·이름을 숨긴다 (회사 랜딩용) */
   showCompany?: boolean;
+  /** GA 클릭 이벤트의 목록 구분 — 생략하면 주소로 판단 */
+  source?: string;
 }
 
-export function PostList({ posts, layout = 'grid', showCompany = true }: PostListProps) {
+export function PostList({ posts, layout = 'grid', showCompany = true, source }: PostListProps) {
   // 북마크/읽음/새 글 여부는 리스트 레벨에서 한 번만 계산하여 카드별로 전달
   const isBookmarked = useIsBookmarked();
   const isViewed = useViewedPostIds();
@@ -42,6 +44,7 @@ export function PostList({ posts, layout = 'grid', showCompany = true }: PostLis
             isViewed={isViewed(post.id)}
             isNew={isNew(post)}
             showCompany={showCompany}
+            source={source}
           />
         </div>
       ))}

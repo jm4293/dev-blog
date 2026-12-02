@@ -1,6 +1,7 @@
 'use client';
 
 import { Bell, Bookmark, Sparkles } from 'lucide-react';
+import { events, markLoginPending } from '@/lib/gtag';
 import { useGithubLogin } from '../hooks';
 
 interface LoginCardProps {
@@ -53,7 +54,11 @@ export function LoginCard({ callbackError, next, titleId }: LoginCardProps) {
       )}
 
       <button
-        onClick={() => mutate(next)}
+        onClick={() => {
+          events.loginStart();
+          markLoginPending();
+          mutate(next);
+        }}
         disabled={isRedirecting}
         aria-busy={isRedirecting}
         className="flex w-full items-center justify-center gap-2 rounded-lg bg-foreground px-4 py-3 font-semibold text-background transition-colors hover:bg-foreground/90 disabled:cursor-not-allowed disabled:opacity-70"

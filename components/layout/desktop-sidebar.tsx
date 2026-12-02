@@ -179,7 +179,7 @@ export function DesktopSidebar() {
       <div className="space-y-1 border-t border-border p-3">
         {user === null && (
           <button
-            onClick={() => openLoginModal(pathname)}
+            onClick={() => openLoginModal(pathname, 'login_button')}
             className="flex w-full items-center gap-3 overflow-hidden rounded-lg px-3 py-2 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground/30 focus-visible:ring-offset-1"
             aria-label="로그인"
             title="로그인"

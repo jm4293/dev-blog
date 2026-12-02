@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { buildQueryParams, type PostSortOption } from '@/utils';
+import { events } from '@/lib/gtag';
 
 /**
  * 검색/필터 상태 훅 — URL 쿼리스트링이 단일 소스
@@ -79,18 +80,20 @@ export function useSearchFilters() {
 
   const handleTagsApply = useCallback(
     (tags: string[]) => {
+      tags.filter((tag) => !selectedTags.includes(tag)).forEach(events.filterTag);
       setSelectedTags(tags);
       updateUrl(1, searchQuery, tags, selectedBlogs, sortParam);
     },
-    [updateUrl, searchQuery, selectedBlogs, sortParam],
+    [updateUrl, searchQuery, selectedTags, selectedBlogs, sortParam],
   );
 
   const handleBlogsApply = useCallback(
     (blogs: string[]) => {
+      blogs.filter((blog) => !selectedBlogs.includes(blog)).forEach(events.filterCompany);
       setSelectedBlogs(blogs);
       updateUrl(1, searchQuery, selectedTags, blogs, sortParam);
     },
-    [updateUrl, searchQuery, selectedTags, sortParam],
+    [updateUrl, searchQuery, selectedTags, selectedBlogs, sortParam],
   );
 
   const handleTagToggle = useCallback(
@@ -113,6 +116,7 @@ export function useSearchFilters() {
 
   const handleSortChange = useCallback(
     (sort: PostSortOption) => {
+      events.sort(sort);
       updateUrl(1, searchQuery, selectedTags, selectedBlogs, sort);
     },
     [updateUrl, searchQuery, selectedTags, selectedBlogs],

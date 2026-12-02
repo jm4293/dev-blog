@@ -72,6 +72,9 @@ export async function TagLanding({ slug, page }: TagLandingProps) {
           기업 기술블로그의 {tag.name} 관련 글 {postsData.total}개 ·{' '}
           <a
             href={`${basePath}/feed.xml`}
+            data-ga-event="rss_click"
+            data-ga-feed_type="tag"
+            data-ga-tag_name={tag.name}
             className="inline-flex items-center gap-1 underline-offset-2 hover:underline"
             title={`${tag.name} 새 글을 RSS로 구독`}
           >

@@ -1,8 +1,9 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
 import { useIsMobile } from '@/hooks';
 import { Pagination } from '@/components/pagination';
+import { events } from '@/lib/gtag';
 import type { PostWithCompany } from '@/supabase/types.supabase';
 import { useLoadMorePosts, useSearchFilters } from '../hooks';
 import { isDefaultFilters, usePosts } from '../hooks/use-posts';
@@ -53,6 +54,22 @@ export function PostsContainer({ initialData, trendingSlot }: PostsContainerProp
   const visiblePosts = isMobile && extraPosts.length > 0 ? dedupeById([...posts, ...extraPosts]) : posts;
   const totalPages = data?.totalPages ?? 0;
   const totalCount = data?.total ?? 0;
+
+  // 검색 결과가 나오면 검색어와 결과 수를 GA에 한 번 기록 (쪽을 넘길 때는 다시 보내지 않음)
+  const trackedSearchRef = useRef('');
+  const searchQuery = filters.searchQuery;
+  const hasData = data != null;
+  useEffect(() => {
+    if (!searchQuery) {
+      trackedSearchRef.current = '';
+      return;
+    }
+    if (isLoading || !hasData || trackedSearchRef.current === searchQuery) {
+      return;
+    }
+    trackedSearchRef.current = searchQuery;
+    events.search(searchQuery, totalCount);
+  }, [searchQuery, isLoading, hasData, totalCount]);
 
   return (
     <>

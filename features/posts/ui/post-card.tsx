@@ -16,6 +16,8 @@ interface PostCardProps {
   isNew?: boolean;
   /** false면 카드에서 회사 로고·이름을 숨긴다 (회사 랜딩용) */
   showCompany?: boolean;
+  /** GA 클릭 이벤트의 목록 구분 — 생략하면 주소로 판단 */
+  source?: string;
 }
 
 export function PostCard({
@@ -24,8 +26,9 @@ export function PostCard({
   isViewed = false,
   isNew = false,
   showCompany = true,
+  source,
 }: PostCardProps) {
-  const { bookmark, handlePostClick } = usePostCardInteractions(post, isBookmarkedProp);
+  const { bookmark, handlePostClick } = usePostCardInteractions(post, isBookmarkedProp, source);
   const { isBookmarked, isLoading, toggleBookmark } = bookmark;
   // 상대 시간은 클라이언트에서만 계산 — ISR 출력이 재생성마다 달라지는 것을 방지
   const timeDisplay = usePostDate(post.published_at);

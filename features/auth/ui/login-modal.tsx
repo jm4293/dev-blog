@@ -7,6 +7,7 @@ import { useFocusTrap } from '@/hooks';
 import { isSafeRedirectPath } from '@/utils';
 import { useAtom, useSetAtom } from 'jotai';
 import { Code2, X } from 'lucide-react';
+import { consumeLoginPending, events } from '@/lib/gtag';
 import { useUser } from '../hooks/use-user';
 import { LoginCard } from './login-card';
 
@@ -48,9 +49,17 @@ function LoginModalUrlListener() {
       return;
     }
 
+    events.loginOpen(callbackError ? 'callback_error' : 'redirect');
     setState({ open: true, next, callbackError });
     window.history.replaceState(null, '', cleanUrl);
   }, [searchParams, pathname, router, user, isPending, setState]);
+
+  // GitHub을 다녀온 뒤 로그인된 상태로 돌아왔으면 "로그인 완료"를 한 번 기록
+  useEffect(() => {
+    if (user && consumeLoginPending()) {
+      events.login();
+    }
+  }, [user]);
 
   return null;
 }

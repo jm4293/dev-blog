@@ -25,6 +25,10 @@ export function DigestContent({ digest }: DigestContentProps) {
             <li key={post.id}>
               <a
                 href={post.url}
+                data-ga-event="click_post"
+                data-ga-company_name={post.company.name}
+                data-ga-post_title={post.title.slice(0, 100)}
+                data-ga-list_source="digest"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex items-start gap-4 rounded-xl border border-border bg-card p-4 transition-all hover:-translate-y-0.5 hover:shadow-md"

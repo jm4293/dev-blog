@@ -98,6 +98,9 @@ export async function CompanyLanding({ slug, page }: CompanyLandingProps) {
               ·{' '}
               <a
                 href={`${basePath}/feed.xml`}
+                data-ga-event="rss_click"
+                data-ga-feed_type="company"
+                data-ga-company_name={company.name}
                 className="inline-flex items-center gap-1 underline-offset-2 hover:underline"
                 title={`${company.name} 새 글을 RSS로 구독`}
               >

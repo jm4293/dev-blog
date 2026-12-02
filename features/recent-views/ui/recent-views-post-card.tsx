@@ -7,6 +7,7 @@ import { Check } from 'lucide-react';
 import { useBookmarkToggle } from '@/features/bookmarks';
 import { BookmarkButton, PostCardHeader, PostCardTags } from '@/features/posts';
 import { useAddRecentView } from '@/features/recent-views';
+import { events } from '@/lib/gtag';
 import type { RecentViewWithPost } from '@/supabase/types.supabase';
 
 interface RecentViewPostCardProps {
@@ -37,6 +38,7 @@ export function RecentViewPostCard({
   const handleLinkClick = () => {
     if (!isEditMode) {
       addRecentView.mutate(view.post);
+      events.clickPost({ company: view.post.company.name, title: view.post.title, tags: view.post.tags || [] });
     }
   };
 

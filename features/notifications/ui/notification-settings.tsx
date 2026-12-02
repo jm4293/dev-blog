@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { usePwaInstall, useToast } from '@/hooks';
 import { Bell, BellOff, PlusSquare, Share, Trash2 } from 'lucide-react';
 import { ConfirmModal } from '@/components/modal';
+import { events } from '@/lib/gtag';
 import { useNotificationPreferences, useNotifications, useNotificationSubscribe } from '../hooks';
 import { detectDevice, groupDevices } from '../services';
 import { NotificationInterests } from './notification-interests';
@@ -35,6 +36,7 @@ export function NotificationSettings() {
     }
     try {
       await subscribeMutation.mutateAsync();
+      events.notificationOn();
       showToast({ message: '알림 구독이 완료되었습니다.', type: 'success' });
     } catch (error) {
       // 훅에서 사용자 안내용 한국어 메시지를 던짐 (권한 거부, iOS 미설치 안내 등)
@@ -51,6 +53,9 @@ export function NotificationSettings() {
     } catch {
       showToast({ message: '알림 설정 변경에 실패했습니다.', type: 'error' });
       return;
+    }
+    if (!enabling) {
+      events.notificationOff();
     }
 
     // 토글만 켜면 알림이 오지 않는다 — 등록된 장치가 없으면 현재 기기 등록(권한 요청)까지 이어서 진행
