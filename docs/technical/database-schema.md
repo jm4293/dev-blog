@@ -348,11 +348,12 @@ CREATE TABLE announcements (
 - **모든 테이블에 RLS 활성화**
 - **사용자별 데이터 격리** (auth.uid() 확인)
 - **공개 데이터는 SELECT만 허용** (posts, companies, tags)
-- ⚠️ 마이그레이션에 남아 있는 누구나 쓰기·조회 정책은 쓰지 않으므로 운영 DB에서 지웁니다(2026-12-08 정리 SQL 안내).
-  - `011_add_posts_update_policy.sql`의 `Allow all inserts/updates on posts`: 수집은 service role 키(RLS 우회)로, 조회수는 `increment_post_view` 함수로 올리므로 필요 없음
-  - `008_create_requests.sql`의 `Admins can update requests`: 상태 수정은 Supabase 대시보드에서만 함
-  - `008_create_requests.sql`의 `Admins can view all requests`: requests 에는 손님 이메일이 있어 누구나 조회하면 안 됨. 요청하기 폼의 스팸 검사는 관리자 클라이언트로 조회하도록 바꿨으므로(`features/request/actions/request-submit.action.ts`) 그 코드가 배포된 뒤에 지움
-  - 새 마이그레이션으로 이런 정책을 다시 만들지 않습니다. 서버 전용 쓰기·조회는 `createSupabaseAdminClient()`를 씁니다.
+- 2026-12-08 운영 DB 정리: 누구나 쓰기·수정·조회가 가능하던 정책을 지웠습니다. 마이그레이션 파일에는 남아 있지만 운영 DB에는 없습니다.
+  - posts: `Allow all inserts on posts`, `Allow all updates on posts`(`011_add_posts_update_policy.sql`), `Service can insert posts`(마이그레이션에 없던 정책)
+  - requests: `Admins can update requests`, `Admins can view all requests`(`008_create_requests.sql`) — requests 에는 손님 이메일이 있음
+  - 정리 후 남은 정책: posts `Posts are viewable by everyone`(SELECT), requests `Anyone can create requests`(INSERT)·`Users can view own requests`(SELECT)
+  - 영향 없음을 확인한 것: 수집·재태깅 스크립트는 service role 키(RLS 우회), `increment_post_view`·`sync_post_bookmark_count`·`sync_tag_usage_count`는 SECURITY DEFINER, 요청하기 폼의 스팸 검사는 관리자 클라이언트로 조회
+- 새 마이그레이션으로 누구나(`USING (true)`·`WITH CHECK (true)`) 쓰기·수정하는 정책을 다시 만들지 않습니다. 서버 전용 쓰기·조회는 `createSupabaseAdminClient()`나 service role 키를 씁니다.
 
 ### RLS 정책 예시
 
