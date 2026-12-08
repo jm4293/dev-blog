@@ -1,6 +1,6 @@
 # 아키텍처 규칙 (FSD 패턴)
 
-상세 내용: [폴더 구조 문서](../../docs/core/folder-structure.md)
+상세 내용: [폴더 구조 문서](../../../docs/core/folder-structure.md)
 
 ## 핵심 구조
 

@@ -5,12 +5,12 @@
 
 ## 📝 프로젝트 설명
 
-**devBlog.kr**은 한국의 다양한 IT 기업들의 기술 블로그 게시글을 자동으로 수집하고, 키워드 기반 태그 분류를 통해 개발자들이 원하는 정보를 쉽게 찾을 수 있도록 돕는 웹 플랫폼입니다.
+**devBlog.kr**은 한국의 다양한 IT 기업들의 기술 블로그 게시글을 자동으로 수집하고, 사전정의 태그로 분류해 개발자들이 원하는 정보를 쉽게 찾을 수 있도록 돕는 웹 플랫폼입니다.
 
 ### 핵심 가치
 
 - **자동화**: 6시간마다(하루 4회) 140여 개 기업 블로그에서 새 글을 자동 수집
-- **태그 정확도**: 사전정의된 태그를 키워드 매칭으로 선택 (AI 비용 없음)
+- **태그 일관성**: `tags` 테이블의 사전정의 태그 중에서만 OpenAI(gpt-4o-mini)가 3~5개 선택 (새 태그는 만들지 않음)
 - **편의성**: 검색, 필터링, 북마크, 최근 본 글 등 사용자 중심 기능
 
 ### 참고한 서비스
@@ -31,7 +31,7 @@
 
 ### 3. 자동화된 콘텐츠 수집
 
-매일 자동으로 새 글을 수집하여 사용자가 놓치는 정보가 없도록 보장
+하루 4회 자동으로 새 글을 수집하여 사용자가 놓치는 정보가 없도록 보장
 
 ### 4. 사용자 개인화
 
@@ -79,32 +79,33 @@
 
 ### 배포 환경
 
-- **Production URL**: https://devblog.kr (Vercel)
-- **Branch**: `refactor/fsd-structure` (FSD 패턴 적용 중)
+- **Production URL**: https://devblog.kr (Cloudflare Workers + OpenNext)
+- **배포**: `main` 브랜치에 푸시하면 Cloudflare가 자동으로 빌드·배포 ([Cloudflare 배포 가이드](../technical/cloudflare-deploy.md))
 - **Status**: ✅ 운영 중
 
 ### 수집 통계
 
 - **활성 기업 블로그**: 140개 (2026년 8월 기준)
-- **수집 주기**: 6시간마다 (하루 4회, GitHub Actions)
-- **자동 수집**: GitHub Actions
+- **수집 주기**: 6시간마다 (하루 4회, KST 03:17/09:17/15:17/21:17)
+- **자동 수집**: Cloudflare 크론 Worker(`workers/fetch-cron`)가 GitHub Actions 「블로그 게시글 자동 수집」 워크플로를 실행 (GitHub 자체 schedule은 예비)
 
 ### 사용자 기능
 
 - ✅ GitHub OAuth 로그인
 - ✅ 북마크 시스템
-- ✅ 최근 본 글 (로컬 스토리지, 최대 50개)
+- ✅ 최근 본 글 (비로그인: 로컬 스토리지 최대 20개 / 로그인: DB에 저장, 최근 50개 조회)
 - ✅ 검색 & 필터링 (회사, 태그, 텍스트)
-- ✅ 페이지네이션 (20개/페이지)
-- 🔄 Push 알림 (구현 예정)
+- ✅ 페이지네이션 (18개/페이지)
+- ✅ Push 알림 (관심 태그·회사 선택 가능)
+- ✅ 주간 인기글 (`/digest`), 태그·회사 랜딩 페이지 (`/tags`, `/companies`)
 
 ---
 
 ## 🔗 관련 문서
 
-- [기술 스택](./techstack.md) - 사용된 기술 상세 설명
+- [기술 스택](../technical/techstack.md) - 사용된 기술 상세 설명
 - [핵심 기능](./features.md) - 주요 기능 명세
-- [데이터베이스 스키마](./database-schema.md) - DB 구조
+- [데이터베이스 스키마](../technical/database-schema.md) - DB 구조
 - [폴더 구조](./folder-structure.md) - 프로젝트 디렉토리 구조
-- [API 명세](./api-specification.md) - REST API 엔드포인트
+- [API 명세](../technical/api-specification.md) - REST API 엔드포인트
 - [코딩 컨벤션](./coding-conventions.md) - 개발 규칙

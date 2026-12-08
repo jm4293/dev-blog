@@ -62,7 +62,7 @@ export default function PostsPage() {
   return <PostsContainer />;
 }
 
-// ✅ features/posts/ui/PostsContainer.tsx (클라이언트 컴포넌트)
+// ✅ features/posts/ui/posts-container.tsx (클라이언트 컴포넌트)
 'use client';
 
 export function PostsContainer() {
@@ -75,10 +75,10 @@ export function PostsContainer() {
 
 **이유**: 일관성 유지, 비용 절감
 
-- ❌ OpenAI API로 새 태그 생성 금지
-- ❌ GPT에게 태그 추천 요청 금지
+- ❌ OpenAI API로 새 태그 생성 금지 (목록에 없는 태그를 만들게 하는 프롬프트 금지)
 - ✅ `tags` 테이블의 사전정의 태그만 사용
-- ✅ 키워드 매칭 기반 점수 계산
+- ✅ AI(gpt-4o-mini)는 사전정의 태그 목록을 받아 **그 안에서 고르기만** 한다 (`features/ai/services/openai.ts`)
+- ✅ AI가 목록 밖의 이름을 돌려주면 버린다
 - ✅ 새 태그 추가는 관리자가 수동 등록
 
 ---
@@ -135,8 +135,8 @@ export function PostsContainer() {
 
 ```typescript
 // ❌
-import { useToast } from '../../../hooks/useToast';
-import { PostCard } from '../../features/posts/ui/PostCard';
+import { useToast } from '../../../hooks/use-toast';
+import { PostCard } from '../../features/posts/ui/post-card';
 ```
 
 **올바른 예**:
@@ -183,7 +183,7 @@ import { PostCard } from '@/features/posts';
 
 ### 10. 환경 변수 보호
 
-- ❌ `.env.local` 파일을 Git에 커밋 금지
+- ❌ `.env`, `.env*.local`, `.dev.vars` 파일을 Git에 커밋 금지 (공개 값만 있는 `.env.production`만 커밋됨)
 - ❌ CRON_SECRET, REVALIDATE_SECRET 노출 금지
 - ❌ SUPABASE_SERVICE_ROLE_KEY 클라이언트에서 사용 금지
 - ✅ 민감한 정보는 서버 컴포넌트/API Route에서만 사용
@@ -192,6 +192,6 @@ import { PostCard } from '@/features/posts';
 
 ## 📚 관련 문서
 
-- [코딩 컨벤션](../../docs/coding-conventions.md)
-- [폴더 구조](../../docs/folder-structure.md)
-- [Agent 가이드라인](../../docs/agent-guidelines.md)
+- [코딩 컨벤션](../../../docs/core/coding-conventions.md)
+- [폴더 구조](../../../docs/core/folder-structure.md)
+- [Agent 가이드라인](../../../docs/core/agent-guidelines.md)

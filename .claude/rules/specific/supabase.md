@@ -1,7 +1,8 @@
 ---
 paths:
   - 'supabase/**/*.ts'
-  - 'features/**/services/fetch.ts'
+  - 'features/**/services/*.ts'
+  - 'features/**/actions/*.ts'
   - 'app/api/**/*.ts'
 ---
 
@@ -57,6 +58,29 @@ export async function GET(request: NextRequest) {
 
 ---
 
+### 공개 데이터 조회 (`createSupabaseStaticClient`)
+
+**사용 위치**: 쿠키가 필요 없는 공개 데이터 조회 (정적 생성·ISR 페이지, sitemap, `/api/posts`·`/api/tags`·`/api/companies`·`/api/health`)
+
+```typescript
+import { createSupabaseStaticClient } from '@/supabase/static.supabase';
+
+const supabase = createSupabaseStaticClient();
+```
+
+**특징**:
+
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY` 사용, 쿠키·세션 없음
+- RLS 정책 그대로 적용 (공개 데이터만)
+- 쿠키를 읽지 않으므로 페이지를 정적으로 만들 수 있음
+
+### 관리자 클라이언트 (`createSupabaseAdminClient`)
+
+- `supabase/server.supabase.ts`에 있음, `SUPABASE_SERVICE_ROLE_KEY` 사용 (RLS 우회)
+- 지금은 회원 탈퇴(`features/auth/actions/withdraw.action.ts`)에서만 사용
+
+---
+
 ### ⚠️ 절대 혼용 금지!
 
 ```typescript
@@ -87,6 +111,8 @@ export async function GET() {
 CREATE POLICY "Posts are viewable by everyone" ON posts
   FOR SELECT USING (true);
 ```
+
+> 이 밖에도 companies·tags 공개 읽기, requests, push_subscriptions, notification_preferences 정책이 있습니다. 전체는 `supabase/migrations/`를 보세요.
 
 #### 2. bookmarks 테이블
 
@@ -164,7 +190,7 @@ const filtered = data.filter(post => post.tags.includes('Frontend'));
 const { data } = await supabase
   .from('posts')
   .select('*')
-  .contains('tags', ['Frontend']);
+  .overlaps('tags', ['Frontend']);
 ```
 
 ---
@@ -174,7 +200,7 @@ const { data } = await supabase
 ### 페이지네이션
 
 ```typescript
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 18; // 실제 값: PAGINATION.ITEMS_PER_PAGE (utils/constants.ts)
 const page = 1;
 
 const { data, error, count } = await supabase
@@ -183,17 +209,18 @@ const { data, error, count } = await supabase
   .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
 ```
 
-### 검색 (Full-text)
+### 검색 (제목 + 요약)
 
 ```typescript
-const { data } = await supabase.from('posts').select('*').textSearch('title', searchQuery);
+// 실제 코드(features/posts/services/fetch-posts.ts)는 제목·요약 ilike 검색
+const { data } = await supabase.from('posts').select('*').or(`title.ilike."%${q}%",summary.ilike."%${q}%"`);
 ```
 
 ### 배열 필터링 (태그)
 
 ```typescript
-// OR 조건: tags에 Frontend 또는 Backend 포함
-const { data } = await supabase.from('posts').select('*').or('tags.cs.{Frontend}, tags.cs.{Backend}');
+// OR 조건: tags에 Frontend 또는 Backend 중 하나라도 포함
+const { data } = await supabase.from('posts').select('*').overlaps('tags', ['Frontend', 'Backend']);
 ```
 
 ### 정렬
@@ -247,7 +274,8 @@ const supabase = createClient(
 
 - RLS를 우회함
 - 모든 데이터 접근 가능
-- 관리자 전용 스크립트에서만 사용 (GitHub Actions 등)
+- 서버 전용 코드에서만 사용: 수집 스크립트(`scripts/*.ts`, GitHub Actions), `/api/notifications/send`, 회원 탈퇴(`createSupabaseAdminClient`)
+- 클라이언트 컴포넌트·브라우저 코드에서는 절대 사용 금지
 
 ### 2. 에러 핸들링 필수
 
@@ -262,22 +290,14 @@ if (error) {
 return data;
 ```
 
-### 3. types.supabase.ts 수동 수정 금지
+### 3. types.supabase.ts는 손으로 관리
 
-```typescript
-// ❌ types.supabase.ts 파일은 자동 생성됨
-// 수동으로 수정하지 말 것!
-```
-
-**타입 업데이트 방법**:
-
-```bash
-npx supabase gen types typescript --project-id <project-id> > supabase/types.supabase.ts
-```
+- `supabase/types.supabase.ts`는 `supabase gen types`로 만든 파일이 아니라, 앱에서 쓰는 테이블 타입(Company, Post, Bookmark, RecentView, Tag, Request, Announcement)을 손으로 적은 파일입니다.
+- 테이블·컬럼을 바꾸면 `supabase/migrations/`의 SQL과 함께 이 파일도 직접 고쳐 주세요.
 
 ---
 
 ## 📚 참고 문서
 
-- [데이터베이스 스키마](../../../docs/database-schema.md)
+- [데이터베이스 스키마](../../../docs/technical/database-schema.md)
 - [Supabase 공식 문서](https://supabase.com/docs)

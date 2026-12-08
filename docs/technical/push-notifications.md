@@ -25,7 +25,7 @@ VAPID(Voluntary Application Server Identification)는 서버가 "나가 이 구�
 두 테이블을 추가했습니다.
 
 - `push_subscriptions`: 기기별 구독 정보 (endpoint, 암호화 키, OS, 브라우저, 활성 여부)
-- `notification_preferences`: 유저별 전체 알림 on/off 설정
+- `notification_preferences`: 유저별 전체 알림 on/off 설정과 관심 태그·회사(`subscribed_tags`, `subscribed_company_ids`, 빈 배열 = 전체)
 
 ---
 
@@ -40,7 +40,7 @@ VAPID(Voluntary Application Server Identification)는 서버가 "나가 이 구�
 전체 토글과 기기별 토글로 나뉘고, 같은 OS의 기기는 하나로 묶여서 표시됩니다. 장치 등록 버튼을 누르면 아래 과정이 돌아가집니다.
 
 ```typescript
-// useNotificationSubscribe.ts
+// features/notifications/hooks/use-notification-subscribe.ts (설명을 위해 줄인 코드)
 export function useNotificationSubscribe() {
   const queryClient = useQueryClient();
   const registrationRef = useRef<ServiceWorkerRegistration | null>(null);
@@ -99,13 +99,14 @@ export function useNotificationSubscribe() {
 
 ### 발송 흐름 (서버)
 
-글이 수집되면 GitHub Actions에서 발송 API를 호출합니다.
+글이 수집되면 수집 스크립트(`scripts/fetch-posts.ts`, GitHub Actions에서 실행)가 발송 API를 호출합니다. 수집 워크플로는 Cloudflare 크론 Worker(`workers/fetch-cron`)가 하루 4회 깨웁니다.
 
 ```
 GitHub Actions (글 수집 완료)
-  → POST /api/notifications/send { postsCreated: N }
-    → DB에서 알림 활성화된 유저의 구독 목록 조회
-    → web-push로 각 기기 endpoint에 메시지 발송
+  → POST /api/notifications/send { postsCreated: N, posts: [{ tags, company_id, url, title }] }
+    → DB에서 알림 활성화된 유저의 설정·구독 목록 조회
+    → 유저의 관심 태그·회사와 맞는 새 글이 있는 유저만 고름 (관심사 미설정 = 전체)
+    → web-push로 각 기기 endpoint에 메시지 발송 (동시 50개)
       → FCM이 해당 기기로 전달
         → Service Worker 수신 → OS 알림 팝업 표시
 ```
@@ -178,25 +179,25 @@ self.addEventListener('notificationclick', function (event) {
 Push를 보내면 FCM이 410(Gone) 또는 404를 반환하는 경우가 있습니다. 유저가 알림 권한을 취소하거나 기기를 바꾸었을 때이지요. 이런 경우 해당 구독을 자동으로 DB에서 삭제합니다.
 
 ```typescript
-// send/route.ts — 발송 후 실패한 endpoint를 모아서 한 번에 삭제
-const failedEndpoints: string[] = [];
+// send/route.ts (줄인 코드) — 발송 후 만료된 구독 id를 모아서 청크 단위로 삭제
+const expiredIds: string[] = [];
 
-await Promise.all(
-  subscriptions.map(async (sub) => {
-    try {
-      await webpush.sendNotification({ endpoint: sub.endpoint, keys: { ... } }, payload);
-      sent++;
-    } catch (err) {
-      const statusCode = err instanceof Error && 'statusCode' in err ? (err as { statusCode: number }).statusCode : 0;
-      if (statusCode === 410 || statusCode === 404) {
-        failedEndpoints.push(sub.endpoint);
-      }
+await mapLimit(subscriptions, SEND_CONCURRENCY, async (sub) => {
+  try {
+    await webpush.sendNotification({ endpoint: sub.endpoint, keys: { ... } }, payload);
+    sent++;
+  } catch (err) {
+    const statusCode = (err as { statusCode?: number })?.statusCode ?? 0;
+    if (statusCode === 410 || statusCode === 404) {
+      expiredIds.push(sub.id);
     }
-  }),
-);
+    // 429·5xx 등은 failed.rateLimited / serverError / other로 집계
+  }
+});
 
-if (failedEndpoints.length > 0) {
-  await supabase.from('push_subscriptions').delete().in('endpoint', failedEndpoints);
+// endpoint 대신 id로, 500개씩 나눠 삭제 (URL 길이 제한 회피)
+for (let i = 0; i < expiredIds.length; i += DELETE_CHUNK_SIZE) {
+  await supabase.from('push_subscriptions').delete().in('id', expiredIds.slice(i, i + DELETE_CHUNK_SIZE));
 }
 ```
 
@@ -207,10 +208,10 @@ if (failedEndpoints.length > 0) {
 알림 설정 토글은 서버 응답을 기다리지 않고 즉시 UI를 업데이트합니다. 실패하면 이전 상태로 복원하는 구조입니다.
 
 ```typescript
-// useNotificationPreferences.ts
+// features/notifications/hooks/use-notification-preferences.ts
 const toggleAllNotifications = useMutation({
   mutationFn: async (new_post_enabled: boolean) => {
-    const result = await updatePreferencesAction(new_post_enabled);
+    const result = await updatePreferencesAction({ new_post_enabled });
     if (!result.success) throw new Error(result.error);
   },
   onMutate: async (new_post_enabled) => {

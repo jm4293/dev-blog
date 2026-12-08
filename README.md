@@ -26,17 +26,18 @@ IT 기업 기술 블로그를 한 곳에서 모아 보는 서비스입니다.
 
 ## 기술 스택
 
-| 분류      | 기술                                              |
-| --------- | ------------------------------------------------- |
-| Frontend  | Next.js (App Router), TypeScript, Tailwind CSS    |
-| 상태 관리 | TanStack Query, Jotai                             |
-| Backend   | Supabase (PostgreSQL, GitHub OAuth)               |
-| 수집      | GitHub Actions + RSS 파싱, OpenAI 태그 분류       |
-| 배포      | Cloudflare Workers (OpenNext, Vercel에서 이전 중) |
+| 분류      | 기술                                                                |
+| --------- | ------------------------------------------------------------------- |
+| Frontend  | Next.js (App Router), TypeScript, Tailwind CSS                      |
+| 상태 관리 | TanStack Query, Jotai                                               |
+| Backend   | Supabase (PostgreSQL, GitHub OAuth)                                 |
+| 수집      | Cloudflare 크론 Worker + GitHub Actions, RSS 파싱, OpenAI 태그 분류 |
+| 배포      | Cloudflare Workers (OpenNext)                                       |
 
 ## 동작 방식
 
-GitHub Actions가 6시간마다 각 기업의 RSS 피드를 확인해 새 글의 제목·URL·요약만 저장합니다.
+Cloudflare 크론 Worker가 6시간마다 GitHub Actions 수집 작업을 실행하고, 이 작업이 각 기업의 RSS 피드를 확인해 새 글의 제목·URL·요약만 저장합니다.
+해외 접속을 막는 일부 피드는 한국 근처에서 도는 Worker를 거쳐 받아 옵니다.
 저장 시 사전 정의된 태그 목록에서 적합한 태그를 자동 선택하고, ISR 캐시를 갱신한 뒤
 알림을 구독한 사용자에게 Web Push를 발송합니다.
 

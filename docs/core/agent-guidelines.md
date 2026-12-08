@@ -9,8 +9,9 @@
 ### 프로젝트 타입
 
 - **큐레이션 플랫폼**: 개별 게시글을 작성하지 않고 외부 블로그를 수집/필터링
-- **자동화**: Vercel Cron으로 매일 00:00 KST에 새 글 수집
-- **기술 스택**: Next.js 14 (App Router), TypeScript, Supabase, TanStack Query
+- **자동화**: 6시간마다(KST 03:17/09:17/15:17/21:17) Cloudflare 크론 Worker(`workers/fetch-cron`)가 GitHub Actions 수집 워크플로를 실행
+- **기술 스택**: Next.js 16 (App Router), React 18, TypeScript, Supabase, TanStack Query
+- **배포**: Cloudflare Workers + OpenNext (`main` 푸시 시 자동 배포)
 
 ### 제약 사항
 
@@ -37,33 +38,26 @@ features/{기능명}/
 ├── actions/         # Server Action (폼 제출 등)
 ├── services/        # API 호출, 비즈니스 로직
 ├── hooks/           # React 훅 (services 래핑)
-├── ui/              # 클라이언트 컴포넌트 (페이지 레벨)
-├── components/      # (선택) 작은 UI 조각들
-├── types.ts         # 타입 정의
+├── ui/              # 클라이언트 컴포넌트 (컨테이너와 작은 UI 조각 모두)
+├── types/           # (선택) 타입 정의 (예: features/notifications/types/)
 └── index.ts         # 배럴 export
 ```
 
-**components/ vs ui/ 구분 (선택 사항)**
-
-- **ui/**: 페이지 단위 컨테이너, 큰 컴포넌트 (PostsContainer, ProfileClient 등)
-- **components/**: 작은 UI 조각들 (BookmarkButton, ActiveFilters 등)
-- 대부분 features는 `ui/`만 사용 (components는 선택)
-- **예시**:
-  - `features/posts/` → ui/ + components/ (복잡도 높음)
-  - `features/auth/` → ui/만 (간단함)
+- 지금은 모든 feature가 `ui/` 하나에 컴포넌트를 둡니다 (`components/` 하위 폴더를 쓰는 feature는 없음).
+- 필요 없는 폴더는 만들지 않습니다. 예: `features/ai/`는 `services/`만, `features/profile/`은 `ui/`만 있습니다.
 
 **예시: 새 기능 "comments" 추가**
 
 ```typescript
-// features/comments/services/fetch.ts
+// features/comments/services/fetch-comments.ts
 export async function fetchComments(postId: string) { ... }
 
-// features/comments/hooks/useComments.ts
+// features/comments/hooks/use-comments.ts
 export function useComments(postId: string) {
   return useQuery({ ... });
 }
 
-// features/comments/ui/CommentList.tsx
+// features/comments/ui/comment-list.tsx
 'use client';
 export function CommentList({ postId }) {
   const { data } = useComments(postId);
@@ -81,8 +75,10 @@ export * from './ui';
 
 ### 파일명
 
-- **컴포넌트**: PascalCase (PostCard.tsx)
-- **유틸리티**: camelCase (formatDate.ts)
+- **모든 파일**: kebab-case (예: `post-card.tsx`, `use-posts.ts`, `format-date.ts`)
+- **Server Action**: `{이름}.action.ts` (예: `create-bookmark.action.ts`)
+- **Atom**: `{이름}.atom.ts` (예: `toast.atom.ts`)
+- **컴포넌트·함수 이름**은 PascalCase / camelCase (`PostCard`, `usePosts`)
 - **페이지**: page.tsx, layout.tsx (Next.js 규칙)
 
 ### Export 방식
@@ -93,10 +89,10 @@ export * from './ui';
 
 ```typescript
 // ❌ 나쁜 예: 상대 경로 import
-import { PostCard } from '../../../components/posts/PostCard';
+import { PostCard } from '../../../features/posts/ui/post-card';
 
 // ✅ 좋은 예: @ alias 사용
-import { PostCard } from '@/components/posts';
+import { PostCard } from '@/features/posts';
 ```
 
 ### page.tsx 규칙
@@ -119,21 +115,30 @@ export default function PostsPage() {
 ### 상태 관리
 
 - **TanStack Query**: 서버 데이터 (게시글, 북마크, 사용자 정보)
-- **Jotai**: UI 상태만 (모바일 메뉴, 토스트, 사이드바 상태)
+- **Jotai**: UI 상태만 (모바일 메뉴, 토스트, 로그인 모달 — `atoms/`)
 - **Query Key**: `lib/query-keys.ts`에 중앙 관리
 
 ```typescript
-// lib/query-keys.ts
+// lib/query-keys.ts (일부 — posts, blogs, tags, bookmarks, recentViews, announcements, notifications, auth)
 export const queryKeys = {
   posts: {
     all: ['posts'] as const,
-    list: (filters: PostFilters) => ['posts', 'list', filters] as const,
+    newThreshold: () => ['posts', 'new-threshold'] as const,
+    list: (params: {
+      page: number;
+      search?: string;
+      tags?: string[];
+      blogs?: string[];
+      companyId?: string;
+      sort?: string;
+    }) => ['posts', params.page, params.search || '' /* tags, blogs, companyId, sort */] as const,
   },
   bookmarks: {
     all: ['bookmarks'] as const,
-    list: (userId: string) => ['bookmarks', 'list', userId] as const,
+    list: () => ['bookmarks'] as const,
   },
-};
+  // ...
+} as const;
 ```
 
 ### 콜백 함수
@@ -161,8 +166,10 @@ const mutation = useMutation({
 
 ### Supabase 클라이언트
 
-- **서버**: `createSupabaseServerClient()` (@/supabase/server.supabase)
-- **클라이언트**: `createSupabaseBrowserClient()` (@/supabase/client.supabase)
+- **서버 (쿠키 인증)**: `createSupabaseServerClient()` (@/supabase/server.supabase)
+- **공개 데이터 조회 (쿠키 없음, 정적 생성용)**: `createSupabaseStaticClient()` (@/supabase/static.supabase)
+- **관리자 (service role, 서버 전용)**: `createSupabaseAdminClient()` (@/supabase/server.supabase)
+- **브라우저**: `createSupabaseClient()` (@/supabase/client.supabase)
 
 ### RLS 정책
 
@@ -172,9 +179,9 @@ const mutation = useMutation({
 
 ### 새 테이블 추가 시
 
-1. **마이그레이션 파일 생성**: `supabase/migrations/{timestamp}_{name}.sql`
+1. **마이그레이션 파일 생성**: `supabase/migrations/{번호}_{name}.sql` (예: `023_canonical_url_unique.sql`)
 2. **RLS 정책 설정**: 보안 필수
-3. **타입 자동 생성**: `npx supabase gen types typescript`
+3. **타입 반영**: `supabase/types.supabase.ts`는 손으로 관리하는 파일이므로 직접 수정
 
 ---
 
@@ -182,13 +189,13 @@ const mutation = useMutation({
 
 ### 환경 변수
 
-- **NEXT*PUBLIC*\***: 클라이언트 노출 가능
+- **`NEXT_PUBLIC_*`**: 클라이언트 노출 가능
 - **그 외**: 서버에서만 사용 (API Route, Server Component)
-- **.env.local**: Git 제외 (`.gitignore`에 포함)
+- **`.env`, `.env*.local`**: Git 제외 (`.gitignore`에 포함). 공개 값(`NEXT_PUBLIC_*`)만 있는 `.env.production`은 커밋됨
 
 ### API 보안
 
-- **Cron Job**: `CRON_SECRET` 인증 필수
+- **내부 API**: `/api/notifications/send`는 `CRON_SECRET`, `/api/revalidate`·`/api/feed-proxy`는 `REVALIDATE_SECRET` 인증 필수
 - **인증 필요 API**: `auth.uid()` 확인
 - **Rate Limiting**: `utils/rate-limit.ts` 사용
 
@@ -204,18 +211,20 @@ const mutation = useMutation({
 ### Git 브랜치
 
 - **main**: 프로덕션 배포 (자동 배포)
-- **refactor/fsd-structure**: 현재 작업 브랜치 (FSD 패턴 적용)
 
-### Vercel 배포
+### Cloudflare 배포
 
-- **자동 배포**: main 브랜치 push 시 자동
-- **환경 변수**: Vercel 대시보드에서 설정
-- **Cron Job**: `vercel.json`에 정의
+- **자동 배포**: main 브랜치 push 시 Cloudflare가 빌드·배포 (OpenNext, `wrangler.jsonc`)
+- **환경 변수**: Cloudflare 대시보드(Worker 설정)와 GitHub Actions Secrets(수집용)에서 설정
+- **수집 크론**: `workers/fetch-cron/wrangler.jsonc`의 `triggers.crons`에 정의 (GitHub Actions `fetch-posts.yml`의 schedule은 예비)
+- 상세: [Cloudflare 배포 가이드](../technical/cloudflare-deploy.md)
+- `vercel.json`·`.vercelignore`는 예전 파일이 남아 있는 것이며 지금 배포에는 쓰이지 않습니다.
 
 ### 모니터링
 
-- **Google Analytics (GA4)**: 페이지 뷰, 이벤트 추적
-- **Vercel Analytics**: 트래픽, Core Web Vitals
+- **Google Analytics (GA4)**: 페이지 뷰, 이벤트 추적 ([이벤트 목록](../technical/analytics-events.md))
+- **Cloudflare Workers Observability**: Worker 로그 (`observability.enabled`)
+- **`/api/health`**: 마지막 수집 시각(`lastScrapedAt`) 확인
 
 ---
 
@@ -223,10 +232,10 @@ const mutation = useMutation({
 
 ### 코드 변경 시 함께 업데이트할 문서
 
-- **새 기능 추가**: `docs/features.md` 업데이트
-- **DB 스키마 변경**: `docs/database-schema.md` 업데이트
-- **API 엔드포인트 변경**: `docs/api-specification.md` 업데이트
-- **폴더 구조 변경**: `docs/folder-structure.md` 업데이트
+- **새 기능 추가**: `docs/core/features.md` 업데이트
+- **DB 스키마 변경**: `docs/technical/database-schema.md` 업데이트
+- **API 엔드포인트 변경**: `docs/technical/api-specification.md` 업데이트
+- **폴더 구조 변경**: `docs/core/folder-structure.md` 업데이트
 
 ### Commit Message 규칙
 
@@ -252,14 +261,14 @@ chore: 기타 변경
 
 ### 2. 코드 탐색
 
-- `search_subagent`로 관련 코드 찾기
+- 검색 도구(grep 등)로 관련 코드 찾기
 - 기존 패턴 확인 (features/ 폴더 참고)
 - 유사한 기능이 있는지 검색
 
 ### 3. 구현
 
 - FSD 패턴 준수 (actions/services/hooks/ui 분리)
-- TypeScript 타입 정의 (types.ts)
+- TypeScript 타입 정의 (공용 DB 타입은 `supabase/types.supabase.ts`)
 - 에러 처리 및 로딩 상태 추가
 
 ### 4. 테스트
@@ -285,13 +294,13 @@ chore: 기타 변경
 
 ### 2. 상대 경로 import
 
-- ❌ `import { PostCard } from '../../../components/posts/PostCard';`
-- ✅ `import { PostCard } from '@/components/posts';`
+- ❌ `import { PostCard } from '../../../features/posts/ui/post-card';`
+- ✅ `import { PostCard } from '@/features/posts';`
 
 ### 3. 새 태그를 AI로 생성
 
 - ❌ **금지**: tags 테이블에 사전정의된 태그만 사용
-- ✅ **해결**: 키워드 매칭으로 기존 태그 선택
+- ✅ **해결**: tags 테이블의 기존 태그 목록 안에서만 선택 (지금은 OpenAI가 목록 안에서 고르고, 목록에 없는 이름은 버림)
 
 ### 4. 게시글 본문 저장
 
@@ -307,14 +316,14 @@ chore: 기타 변경
 
 - ❌ **잘못**: `bg-blue-600`, `text-blue-400`, `dark:bg-gray-900` 등 직접 색상 사용
 - ✅ **올바름**: `bg-foreground`, `text-muted-foreground`, `bg-card` 등 CSS 변수 클래스 사용
-- 이유: Tailwind 기본 `gray`는 blue tint가 있어 다크모드에서 색조가 어긋남 (프로젝트에서 neutral gray로 재정의됨)
+- 이유: 다크/라이트 색은 `app/globals.css`의 CSS 변수로 한곳에서 관리하므로, 직접 색을 쓰면 테마가 어긋남
 
 ### 7. 레이아웃 구조
 
-- **`app/(pages)/layout.tsx`**: `SidebarLayout`으로 감쌈
-- **데스크탑(md↑)**: 좌측 고정 사이드바 (`Sidebar.tsx`, hover 시 GSAP으로 확장)
-- **모바일(md↓)**: 상단 고정 헤더 (`Header.tsx`) + 햄버거 메뉴
-- 새 레이아웃 컴포넌트 추가 시 `SidebarLayout` 구조 유지 필수
+- **`app/(pages)/layout.tsx`**: `LayoutContainer`(`components/layout/layout-container.tsx`)로 감쌈
+- **데스크탑(md↑)**: 좌측 고정 사이드바 (`desktop-sidebar.tsx`, hover 시 GSAP으로 오버레이 확장)
+- **모바일(md↓)**: 상단 고정 헤더 (`mobile-header.tsx`) + 햄버거 메뉴 (`mobile-hamburger.tsx`, `mobile-menu.tsx`)
+- 새 레이아웃 컴포넌트 추가 시 `LayoutContainer` 구조 유지 필수
 
 ---
 
@@ -323,8 +332,8 @@ chore: 기타 변경
 - **[프로젝트 개요](./project-overview.md)** - 프로젝트 목적 및 제약 사항
 - **[폴더 구조](./folder-structure.md)** - FSD 패턴 상세 설명
 - **[코딩 컨벤션](./coding-conventions.md)** - 네이밍, export 방식
-- **[데이터베이스 스키마](./database-schema.md)** - 테이블 구조, RLS 정책
-- **[SEO 전략](./seo-strategy.md)** - 큐레이션 플랫폼 SEO 방법
+- **[데이터베이스 스키마](../technical/database-schema.md)** - 테이블 구조, RLS 정책
+- **[SEO 전략](../marketing/seo-strategy.md)** - 큐레이션 플랫폼 SEO 방법
 
 ---
 
@@ -338,4 +347,4 @@ chore: 기타 변경
 
 ---
 
-**마지막 업데이트**: 2026년 2월 19일
+**마지막 업데이트**: 2026년 12월 8일

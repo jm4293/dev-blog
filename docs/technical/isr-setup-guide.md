@@ -7,7 +7,9 @@
 ## 작동 방식
 
 ```
-GitHub Actions (6시간마다, 하루 4회)
+Cloudflare 크론 Worker (workers/fetch-cron, 하루 4회 KST 03:17/09:17/15:17/21:17)
+  ↓ workflow_dispatch
+GitHub Actions 「블로그 게시글 자동 수집」
   ↓
 scripts/fetch-posts.ts 실행
   ↓
@@ -17,9 +19,9 @@ stats.postsCreated > 0 확인
   ↓
 POST /api/revalidate?paths=/posts,... (Authorization: Bearer 헤더로 시크릿 전달)
   ↓
-revalidatePath('/posts') 실행
+revalidatePath('/posts') 등 실행 (Cloudflare에서는 D1 태그 캐시에 기록)
   ↓
-다음 사용자 방문 시 최신 데이터로 페이지 재생성
+다음 사용자 방문 시 최신 데이터로 페이지 재생성 (R2 캐시 갱신)
 ```
 
 ## 1. 환경 변수 생성
@@ -40,7 +42,7 @@ openssl rand -hex 32
 
 ## 2. 로컬 환경 설정
 
-`.env.local` 파일에 추가:
+`.env` 파일에 추가:
 
 ```bash
 # ISR Revalidation Secret
@@ -139,6 +141,15 @@ curl -X POST "https://devblog.kr/api/revalidate?paths=/posts,/tags,/companies" \
 export const revalidate = 21600; // 6시간
 ```
 
+다른 페이지의 시간 기반 갱신 주기 (모두 수집 직후 `/api/revalidate`로 즉시 갱신되는 것이 기본이고, 아래 값은 안전망):
+
+| 경로                                                                      | `revalidate`  |
+| ------------------------------------------------------------------------- | ------------- |
+| `/posts`, `/digest`, `/digest/[week]`                                     | 21600 (6시간) |
+| `/tags`, `/companies`, `/tags/[slug]`, `/companies/[slug]`, `sitemap.xml` | 86400 (1일)   |
+| `/tags/[slug]/page/[page]`, `/companies/[slug]/page/[page]`               | 21600 (6시간) |
+| `/tags/[slug]/feed.xml`, `/companies/[slug]/feed.xml`                     | 3600 (1시간)  |
+
 이 설정으로:
 
 - ✅ 6시간마다 자동 재생성 (안전망)
@@ -167,7 +178,7 @@ Cloudflare Workers 무료 플랜의 요청당 CPU 10ms 한도 때문에 `force-d
 
 **해결:**
 
-1. `.env.local`, Vercel, GitHub Actions의 값이 모두 동일한지 확인
+1. 로컬 `.env`, Cloudflare Worker 시크릿, GitHub Actions Secrets의 값이 모두 같은지 확인
 2. 값 앞뒤 공백 제거
 3. 요청이 `Authorization: Bearer <시크릿>` 헤더를 사용하는지 확인 (`?secret=` 쿼리 방식은 지원하지 않음)
 
@@ -177,9 +188,9 @@ Cloudflare Workers 무료 플랜의 요청당 CPU 10ms 한도 때문에 `force-d
 
 **해결:**
 
-1. Next.js 버전 확인 (14.0.0 이상 필요)
-2. `npm run build` 로컬 빌드 테스트
-3. Vercel 재배포
+1. `npm run cf:build` 로컬 빌드 테스트
+2. `wrangler.jsonc`의 R2(`NEXT_INC_CACHE_R2_BUCKET`)·D1(`NEXT_TAG_CACHE_D1`)·DO(`NEXT_CACHE_DO_QUEUE`) 바인딩 확인
+3. `main`에 다시 푸시해 재배포 (또는 `npm run cf:deploy`)
 
 ### ISR 캐시가 갱신되지 않음
 
@@ -188,7 +199,7 @@ Cloudflare Workers 무료 플랜의 요청당 CPU 10ms 한도 때문에 `force-d
 **해결:**
 
 1. GitHub Actions 로그에서 ISR 갱신 로그 확인
-2. Vercel 로그에서 `/api/revalidate` 호출 확인
+2. Cloudflare 대시보드 → Workers → dev-blog → Observability에서 `/api/revalidate` 호출 확인
 3. `NEXT_PUBLIC_SITE_URL`이 올바른 도메인인지 확인
 
 ## 8. 모니터링
@@ -198,7 +209,7 @@ Cloudflare Workers 무료 플랜의 요청당 CPU 10ms 한도 때문에 `force-d
 ```
 ✅ 수집 완료!
 📊 실행 결과:
-  처리한 블로그 수: 32
+  처리한 블로그 수: 140
   발견한 게시글 수: 45
   새로 저장한 게시글 수: 5
   에러 수: 0
@@ -207,15 +218,16 @@ Cloudflare Workers 무료 플랜의 요청당 CPU 10ms 한도 때문에 `force-d
 🔄 ISR 캐시 갱신 중...
 ✅ ISR 캐시 갱신 완료 {
   "revalidated": true,
-  "path": "/posts",
-  "timestamp": "2024-02-26T06:00:00.000Z"
+  "paths": ["/posts", "/tags", "/companies", ...],
+  "pagedRoutes": [...],
+  "timestamp": "2026-12-08T00:20:00.000Z"
 }
 
 🔔 Push 알림 발송 중...
 ✅ Push 알림 발송 완료
 ```
 
-### Vercel 로그
+### Cloudflare Worker 로그 (Observability)
 
 ```
 POST /api/revalidate?paths=/posts,/tags,...
@@ -229,7 +241,7 @@ Response: { "revalidated": true, ... }
 
 `paths` 파라미터에 쉼표로 구분해 한 번에 여러 경로를 갱신할 수 있습니다.
 `scripts/fetch-posts.ts`는 이미 `/posts`, `/tags`, `/companies`, `/digest`, `/sitemap.xml`과
-새 글이 저장된 회사의 랜딩 페이지(`/companies/{slug}`)를 함께 갱신합니다.
+새 글이 저장된 회사·태그의 랜딩 페이지(`/companies/{slug}`, `/tags/{slug}`)를 함께 갱신합니다.
 
 ```typescript
 const paths = ['/posts', '/tags', '/companies'];
@@ -246,7 +258,7 @@ await fetch(`${siteUrl}/api/revalidate?paths=${encodeURIComponent(paths.join(','
 
 - [Next.js ISR 공식 문서](https://nextjs.org/docs/app/building-your-application/data-fetching/incremental-static-regeneration)
 - [Next.js revalidatePath API](https://nextjs.org/docs/app/api-reference/functions/revalidatePath)
-- [Vercel On-Demand Revalidation](https://vercel.com/docs/concepts/next.js/incremental-static-regeneration)
+- [OpenNext Cloudflare 캐시 설정](https://opennext.js.org/cloudflare/caching)
 
 ---
 

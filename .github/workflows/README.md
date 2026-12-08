@@ -1,61 +1,37 @@
 # GitHub Actions Workflows
 
-## fetch-posts.yml
-
-블로그 게시글 자동 수집 워크플로우입니다.
+## fetch-posts.yml — 블로그 게시글 자동 수집
 
 ### 실행 시간
 
-- **자동 실행**: 매일 한국시간 15:00, 21:00 (UTC 06:00, 12:00)
-- **수동 실행**: GitHub Actions 탭에서 "Run workflow" 버튼 클릭
+- **주 실행**: Cloudflare 크론 Worker(`workers/fetch-cron`)가 하루 4회 `workflow_dispatch`로 깨웁니다.
+  - KST 03:17, 09:17, 15:17, 21:17 (UTC 18:17, 00:17, 06:17, 12:17)
+  - GitHub의 `schedule`은 며칠씩 건너뛰는 일이 있어 이렇게 바꿨습니다.
+- **예비 실행**: 같은 시각의 GitHub `schedule`(`17 */6 * * *`). 최근 3시간 안에 수집이 있었으면(`/api/health`의 `lastScrapedAt`) 건너뜁니다.
+- **수동 실행**: GitHub Actions 탭에서 「Run workflow」.
+- 동시에 두 번 돌지 않도록 `concurrency: fetch-posts`로 묶여 있습니다.
 
 ### 동작 방식
 
 1. 활성화된 기업 블로그 목록 조회 (Supabase)
-2. 각 기업의 RSS 피드 파싱
-3. 새로운 게시글 감지 (중복 체크)
-4. 키워드 기반 태그 자동 선택 (사전정의 태그 매칭)
-5. Supabase에 게시글 저장
+2. 각 기업의 RSS 피드 파싱 — 해외 IP를 막는 피드는 403이 나면 사이트의 `/api/feed-proxy`를 거쳐 한국에서 받습니다.
+3. 새 게시글 감지 (canonical URL 기준 중복 체크)
+4. 태그 선택 — OpenAI가 사전정의 태그 목록 안에서만 고릅니다.
+5. Supabase에 게시글 저장 → 바뀐 페이지 갱신(`/api/revalidate`) → Push 알림(`/api/notifications/send`)
 
-### 환경 변수 설정 (GitHub Secrets)
+### 환경 변수 (GitHub Secrets)
 
-GitHub Repository Settings > Secrets and variables > Actions에서 다음 secrets를 추가해야 합니다:
-
-- `NEXT_PUBLIC_SUPABASE_URL`: Supabase 프로젝트 URL
-- `SUPABASE_SERVICE_ROLE_KEY`: Supabase Service Role Key
-- `OPENAI_API_KEY`: OpenAI API Key
+필요한 Secrets 목록은 `fetch-posts.yml`의 `env:`와 [환경 변수 가이드](../../docs/technical/environment-setup.md)를 기준으로 합니다.
 
 ### 로컬에서 테스트
 
 ```bash
-# 환경 변수 설정 (.env.local)
-NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
-SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
-OPENAI_API_KEY=your-openai-key
-
-# 스크립트 실행
 npm run fetch-posts
 ```
 
-### 로그 확인
-
-- **성공**: GitHub Actions 탭에서 워크플로우 실행 로그 확인
-- **실패**: Artifacts에서 에러 로그 다운로드 가능 (7일 보관)
+`.env`에 Supabase·OpenAI 등 필요한 값이 있어야 합니다.
 
 ### 문제 해결
 
-**Q: 워크플로우가 실행되지 않아요**
-
-- GitHub Actions가 활성화되어 있는지 확인
-- Secrets가 올바르게 설정되어 있는지 확인
-
-**Q: 스크립트가 실패해요**
-
-- Actions 탭에서 상세 로그 확인
-- 환경 변수가 올바른지 확인
-- Supabase 연결 상태 확인
-
-**Q: 중복된 게시글이 생성돼요**
-
-- URL 기반 중복 체크가 동작하는지 확인
-- DB에서 `posts.url` 컬럼에 UNIQUE 제약 조건이 있는지 확인
+- **워크플로가 안 돌아요**: Cloudflare 대시보드에서 `dev-blog-fetch-cron` Worker의 크론 실행 기록과 `GITHUB_TOKEN` 시크릿(Actions 쓰기 권한)을 확인합니다. 자세한 내용은 [Cloudflare 배포 가이드](../../docs/technical/cloudflare-deploy.md)의 「수집 크론 Worker」.
+- **스크립트가 실패해요**: Actions 탭의 실행 로그를 확인합니다.

@@ -22,7 +22,9 @@
 - ✅ 모달 열림/닫힘
 - ✅ 모바일 메뉴 상태
 - ✅ 토스트 알림
-- ✅ 테마 (다크/라이트)
+- ✅ 로그인 모달
+
+> 테마(다크/라이트)는 Jotai가 아니라 `hooks/use-theme.ts`(localStorage + `useSyncExternalStore`)로 관리합니다.
 
 ---
 
@@ -31,14 +33,14 @@
 ### 1. 데이터 조회 (Query)
 
 ```typescript
-// features/posts/hooks/usePosts.ts
+// features/posts/hooks/use-posts.ts (예시를 줄인 형태)
 import { useQuery } from '@tanstack/react-query';
-import { fetchPosts } from '../services/fetch';
+import { queryKeys } from '@/lib/query-keys';
 
 export function usePosts(page: number, search: string) {
   return useQuery({
-    queryKey: ['posts', page, search],
-    queryFn: () => fetchPosts(page, search),
+    queryKey: queryKeys.posts.list({ page, search }),
+    queryFn: () => fetchPostsFromApi({ page, search, tags: [], blogs: [], sort: 'newest' }),
     staleTime: 1000 * 60 * 5, // 5분
   });
 }
@@ -60,18 +62,19 @@ export function PostsContainer() {
 ### 2. 데이터 변경 (Mutation)
 
 ```typescript
-// features/bookmarks/hooks/useAddBookmark.ts
+// features/bookmarks/hooks/use-add-bookmark.ts (예시를 줄인 형태 — 실제 코드는 낙관적 업데이트 포함)
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { createBookmark } from '../services/fetch';
+import { createBookmarkAction } from '@/features/bookmarks';
+import { queryKeys } from '@/lib/query-keys';
 
 export function useAddBookmark() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (postId: string) => createBookmark(postId),
+    mutationFn: (postId: string) => createBookmarkAction(postId),
     onSuccess: () => {
       // 캐시 무효화 (자동 재조회)
-      queryClient.invalidateQueries({ queryKey: ['bookmarks'] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.bookmarks.all });
     },
   });
 }
@@ -102,16 +105,16 @@ export function BookmarkButton({ postId }: Props) {
 ### 1. Atom 정의
 
 ```typescript
-// atoms/mobileMenu.atom.ts
+// atoms/mobile-menu.atom.ts
 import { atom } from 'jotai';
 
-export const mobileMenuOpenAtom = atom<boolean>(false);
+export const mobileMenuOpenAtom = atom(false);
 ```
 
 ### 2. Atom 사용
 
 ```typescript
-// components/layout/MobileHamburger.tsx
+// components/layout/mobile-hamburger.tsx
 'use client';
 
 import { useAtom } from 'jotai';
@@ -233,12 +236,19 @@ export function PostsContainer() {
 ## 🗂️ 현재 사용 중인 Atom 목록
 
 ```typescript
-// atoms/mobileMenu.atom.ts
+// atoms/mobile-menu.atom.ts
 export const mobileMenuOpenAtom: boolean;
+export const toggleMobileMenuAtom; // 열림/닫힘 전환
 
 // atoms/toast.atom.ts
 export const toastsAtom: Toast[];
+export const addToastAtom, removeToastAtom, showToastAtom; // 쓰기 전용 atom
+
+// atoms/login-modal.atom.ts
+export const loginModalAtom: { open: boolean; next?: string; callbackError?: string };
 ```
+
+모든 atom은 `atoms/index.ts`에서 다시 내보내므로 `@/atoms`로 가져옵니다.
 
 **참고**: 새 Atom 추가 시 신중하게 고려하세요. 대부분의 경우 TanStack Query로 해결 가능합니다.
 
@@ -249,26 +259,35 @@ export const toastsAtom: Toast[];
 ### Query Keys 중앙 관리
 
 ```typescript
-// lib/query-keys.ts
+// lib/query-keys.ts (일부)
 export const queryKeys = {
   posts: {
     all: ['posts'] as const,
-    list: (filters: Filters) => ['posts', 'list', filters] as const,
-    detail: (id: string) => ['posts', 'detail', id] as const,
+    newThreshold: () => ['posts', 'new-threshold'] as const,
+    list: (params: { page: number; search?: string; tags?: string[]; blogs?: string[]; companyId?: string; sort?: string }) =>
+      ['posts', params.page, params.search || '', /* tags, blogs, companyId, sort */] as const,
   },
+  blogs: { all: ['blogs'] as const, list: (params: { featured?: boolean; all?: boolean }) => [...] },
+  tags: { all: ['tags'] as const, list: (params: { featured?: boolean; category?: string; sort?: string }) => [...] },
   bookmarks: {
     all: ['bookmarks'] as const,
-    list: () => ['bookmarks', 'list'] as const,
+    list: () => ['bookmarks'] as const,
   },
-};
+  recentViews: { all, list: (isLoggedIn: boolean) => [...], viewedIds: () => [...] },
+  announcements: { all, list: (params: { page: number; limit: number }) => [...] },
+  notifications: { preferences: () => ['notifications', 'preferences'] as const },
+  auth: { user: ['auth', 'user'] as const },
+} as const;
 ```
+
+> 상세 페이지가 없으므로 `posts.detail` 같은 키는 없습니다. 전체 내용은 `lib/query-keys.ts`를 보세요.
 
 **사용**:
 
 ```typescript
 useQuery({
   queryKey: queryKeys.posts.list({ page: 1, search: '' }),
-  queryFn: () => fetchPosts(1, ''),
+  queryFn: () => fetchPostsFromApi({ page: 1, search: '', tags: [], blogs: [], sort: 'newest' }),
 });
 ```
 
@@ -278,4 +297,4 @@ useQuery({
 
 - [TanStack Query 공식 문서](https://tanstack.com/query/latest)
 - [Jotai 공식 문서](https://jotai.org/)
-- [폴더 구조](../../../docs/folder-structure.md)
+- [폴더 구조](../../../docs/core/folder-structure.md)

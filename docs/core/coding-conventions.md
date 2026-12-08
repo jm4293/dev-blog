@@ -13,14 +13,15 @@ devBlog.kr 프로젝트의 코딩 스타일 및 규칙을 설명합니다.
 
 ### 네이밍 컨벤션
 
-| 대상              | 규칙             | 예시                            |
-| ----------------- | ---------------- | ------------------------------- |
-| 컴포넌트          | PascalCase       | `PostCard.tsx`                  |
-| 함수/변수         | camelCase        | `fetchPosts`, `userId`          |
-| 상수              | UPPER_SNAKE_CASE | `API_BASE_URL`, `MAX_PAGE_SIZE` |
-| 타입/인터페이스   | PascalCase       | `Post`, `UserProfile`           |
-| 파일명 (컴포넌트) | PascalCase       | `PostCard.tsx`                  |
-| 파일명 (유틸)     | camelCase        | `formatDate.ts`                 |
+| 대상               | 규칙             | 예시                                              |
+| ------------------ | ---------------- | ------------------------------------------------- |
+| 컴포넌트 (이름)    | PascalCase       | `PostCard`                                        |
+| 함수/변수          | camelCase        | `fetchPosts`, `userId`                            |
+| 상수               | UPPER_SNAKE_CASE | `API_BASE_URL`, `MAX_PAGE_SIZE`                   |
+| 타입/인터페이스    | PascalCase       | `Post`, `UserProfile`                             |
+| 파일명 (전부)      | kebab-case       | `post-card.tsx`, `use-posts.ts`, `format-date.ts` |
+| Server Action 파일 | `*.action.ts`    | `create-bookmark.action.ts`                       |
+| Atom 파일          | `*.atom.ts`      | `toast.atom.ts`                                   |
 
 **인터페이스 접두사:**
 
@@ -56,7 +57,7 @@ export async function GET(request: Request) {
 - **Named export** 사용
 
 ```typescript
-// components/posts/PostCard.tsx
+// features/posts/ui/post-card.tsx
 interface PostCardProps {
   post: Post;
 }
@@ -72,22 +73,25 @@ export function PostCard({ post }: PostCardProps) {
 - 필요한 경우만 export (선택적)
 
 ```typescript
-// components/posts/index.ts
-export * from './PostCard';
-export * from './PostList';
-export * from './Pagination';
+// features/posts/ui/index.ts
+export * from './post-card';
+export * from './post-list';
+export * from './posts-container';
 ```
 
 **효과:**
 
 ```typescript
 // ❌ 복잡한 경로
-import { PostCard } from '@/components/posts/PostCard';
-import { Pagination } from '@/components/posts/Pagination';
+import { PostCard } from '@/features/posts/ui/post-card';
+import { Pagination } from '@/components/pagination/pagination-container';
 
 // ✅ 간결한 경로
-import { PostCard, Pagination } from '@/components/posts';
+import { PostCard } from '@/features/posts';
+import { Pagination } from '@/components/pagination';
 ```
+
+예외: 서버 전용이거나 번들 크기 때문에 배럴에서 뺀 파일은 직접 경로로 가져옵니다 (`@/utils/secure-compare`, `@/features/posts/services/rss-parser`, `@/supabase/server.supabase` 등).
 
 ---
 
@@ -167,11 +171,12 @@ export default function RequestPage() {
 ```typescript
 // ✅ 좋은 예
 const mutation = useMutation({
-  mutationFn: async (data) => {
-    return await fetch('/api/posts', { method: 'POST', body: JSON.stringify(data) });
+  mutationFn: async (postId: string) => {
+    // 쓰기 작업은 Server Action 호출
+    return await createBookmarkAction(postId);
   },
   onSuccess: (result) => {
-    queryClient.invalidateQueries({ queryKey: ['posts'] });
+    queryClient.invalidateQueries({ queryKey: queryKeys.bookmarks.all });
   },
   onError: (error) => {
     console.error(error);
@@ -190,21 +195,9 @@ const mutation = useMutation({
 - **하나의 책임만** (단일 책임 원칙)
 
 ```typescript
-// ✅ hooks/useDebounce.ts
-export function useDebounce<T>(value: T, delay: number): T {
-  const [debouncedValue, setDebouncedValue] = useState<T>(value);
-
-  useEffect(() => {
-    const handler = setTimeout(() => {
-      setDebouncedValue(value);
-    }, delay);
-
-    return () => {
-      clearTimeout(handler);
-    };
-  }, [value, delay]);
-
-  return debouncedValue;
+// ✅ hooks/use-is-mobile.ts (예시를 줄인 형태)
+export function useIsMobile() {
+  // ... 화면 너비가 md(768px) 미만인지 반환
 }
 ```
 
@@ -214,31 +207,39 @@ export function useDebounce<T>(value: T, delay: number): T {
 
 ### TanStack Query vs Jotai
 
-| 용도        | 도구           | 예시                               |
-| ----------- | -------------- | ---------------------------------- |
-| 서버 데이터 | TanStack Query | 게시글, 북마크, 사용자 정보        |
-| UI 상태     | Jotai          | 모바일 메뉴 열림/닫힘, 토스트 알림 |
+| 용도        | 도구           | 예시                                            |
+| ----------- | -------------- | ----------------------------------------------- |
+| 서버 데이터 | TanStack Query | 게시글, 북마크, 사용자 정보                     |
+| UI 상태     | Jotai          | 모바일 메뉴 열림/닫힘, 토스트 알림, 로그인 모달 |
 
 ### TanStack Query 패턴
 
 ```typescript
-// lib/query-keys.ts (중앙 관리)
+// lib/query-keys.ts (중앙 관리, 일부)
 export const queryKeys = {
   posts: {
     all: ['posts'] as const,
-    list: (filters: PostFilters) => ['posts', 'list', filters] as const,
+    list: (params: {
+      page: number;
+      search?: string;
+      tags?: string[];
+      blogs?: string[];
+      companyId?: string;
+      sort?: string;
+    }) => ['posts', params.page, params.search || '' /* tags, blogs, companyId, sort */] as const,
   },
   bookmarks: {
     all: ['bookmarks'] as const,
-    list: (userId: string) => ['bookmarks', 'list', userId] as const,
+    list: () => ['bookmarks'] as const,
   },
-};
+  // blogs, tags, recentViews, announcements, notifications, auth ...
+} as const;
 
-// features/posts/hooks/usePosts.ts
-export function usePosts(filters: PostFilters) {
+// features/posts/hooks/use-posts.ts (줄인 형태)
+export function usePosts(filters: PostsFilters) {
   return useQuery({
     queryKey: queryKeys.posts.list(filters),
-    queryFn: () => fetchPosts(filters),
+    queryFn: () => fetchPostsFromApi(filters),
   });
 }
 ```
@@ -246,10 +247,10 @@ export function usePosts(filters: PostFilters) {
 ### Jotai 패턴
 
 ```typescript
-// atoms/mobileMenu.atom.ts
+// atoms/mobile-menu.atom.ts
 import { atom } from 'jotai';
 
-export const mobileMenuOpenAtom = atom<boolean>(false);
+export const mobileMenuOpenAtom = atom(false);
 
 // 사용
 import { useAtom } from 'jotai';
@@ -279,7 +280,7 @@ export function MobileHamburger() {
 - **cn 유틸 사용**: 조건부 클래스와 className 병합
 - **하드코딩 색상 금지**: `text-blue-600`, `bg-gray-900` 등 대신 CSS 변수 클래스 사용
 
-#### 색상 규칙 (모노크롬 팔레트)
+#### 색상 규칙 (CSS 변수 팔레트)
 
 ```typescript
 // ❌ 하드코딩 색상 (blue tint, 다크모드 불일치)
@@ -346,12 +347,12 @@ export function cn(...inputs: ClassValue[]) {
 // ✅ 좋은 예: cn으로 조건부 클래스 적용
 <div className={cn(
   'flex items-center gap-2',           // 기본 클래스
-  isActive && 'bg-blue-500 text-white', // 조건부 클래스
+  isActive && 'bg-foreground text-background', // 조건부 클래스
   className                             // props로 받은 className 병합
 )} />
 
 // ❌ 나쁜 예: 문자열 연결 (충돌 해결 안 됨)
-<div className={`flex items-center ${isActive ? 'bg-blue-500' : ''} ${className}`} />
+<div className={`flex items-center ${isActive ? 'bg-foreground' : ''} ${className}`} />
 ```
 
 **tailwind-merge가 해결하는 문제:**
@@ -392,11 +393,13 @@ cn('px-4', 'px-6'); // 결과: "px-6" (나중 값이 우선)
 **설정 파일:**
 
 ```json
-// .prettierrc
+// .prettierrc (일부)
 {
-  "plugins": ["prettier-plugin-tailwindcss"]
+  "plugins": ["@trivago/prettier-plugin-sort-imports", "prettier-plugin-tailwindcss"]
 }
 ```
+
+`@trivago/prettier-plugin-sort-imports`가 import 순서도 자동으로 맞춥니다 (아래 「Import 순서」).
 
 ### 반응형 디자인
 
@@ -415,29 +418,33 @@ cn('px-4', 'px-6'); // 결과: "px-6" (나중 값이 우선)
 
 ```typescript
 // ❌ 상대 경로 (복잡함)
-import { PostCard } from '../../../components/posts/PostCard';
-import { formatDate } from '../../../../utils/date';
+import { PostCard } from '../../../features/posts/ui/post-card';
+import { formatDate } from '../../../../utils/format-date';
 
 // ✅ @ Alias (간결함)
-import { PostCard } from '@/components/posts';
-import { formatDate } from '@/utils/date';
+import { PostCard } from '@/features/posts';
+import { formatDate } from '@/utils';
 ```
 
 ### Import 순서
 
-1. React/Next.js
-2. 외부 라이브러리
-3. 내부 모듈 (@ alias)
-4. 타입 import
-5. 스타일
+`.prettierrc`의 `importOrder`로 저장·커밋 시 자동 정렬됩니다 (그룹 사이 빈 줄 없음).
+
+1. `react`, `react-dom`
+2. `next`
+3. 외부 라이브러리
+4. `@/app` → `@/features` → `@/components` → `@/atoms` → `@/hooks` → `@/lib` → `@/supabase` → `@/utils`
+5. 상대 경로 (`./`, `../`)
 
 ```typescript
 // ✅ 좋은 예
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { cn } from '@/utils';
 import { useQuery } from '@tanstack/react-query';
-import type { Post } from '@/features/posts/types';
-import { PostCard } from '@/components/posts';
-import { formatDate } from '@/utils/date';
+import { PostCard } from '@/features/posts';
+import { Pagination } from '@/components/pagination';
+import { queryKeys } from '@/lib/query-keys';
 ```
 
 ---
@@ -448,28 +455,28 @@ import { formatDate } from '@/utils/date';
 
 ```
 features/{기능명}/
-├── actions/          # Server Action (폼 제출 등)
-│   ├── submit.ts
+├── actions/          # Server Action (쓰기 작업, 폼 제출 등)
+│   ├── submit-feature.action.ts
 │   └── index.ts
-├── services/         # API 호출, 비즈니스 로직
-│   ├── fetch.ts
+├── services/         # 데이터 조회, 비즈니스 로직
+│   ├── fetch-feature.ts
 │   └── index.ts
-├── hooks/            # React 훅 (services 래핑)
-│   ├── useFeature.ts
+├── hooks/            # React 훅 (TanStack Query)
+│   ├── use-feature.ts
 │   └── index.ts
 ├── ui/               # 클라이언트 컴포넌트
-│   ├── FeatureContainer.tsx
+│   ├── feature-container.tsx
 │   └── index.ts
-├── types.ts          # 타입 정의
+├── types/            # 타입 정의 (선택)
 └── index.ts          # 배럴 export
 ```
 
 ### components/ vs features/
 
-| 폴더          | 역할             | 로직 포함                 | 예시                   |
-| ------------- | ---------------- | ------------------------- | ---------------------- |
-| `components/` | 순수 UI (재사용) | ❌ 없음 (props만)         | Header, Footer, Button |
-| `features/`   | 기능별 로직      | ✅ 있음 (hooks, services) | posts, bookmarks, auth |
+| 폴더          | 역할             | 로직 포함                 | 예시                          |
+| ------------- | ---------------- | ------------------------- | ----------------------------- |
+| `components/` | 순수 UI (재사용) | ❌ 없음 (props만)         | layout, pagination, ui/button |
+| `features/`   | 기능별 로직      | ✅ 있음 (hooks, services) | posts, bookmarks, auth        |
 
 ---
 
@@ -491,25 +498,35 @@ function PostCard(props: any) { ... }
 
 ### API 응답 타입
 
+DB 테이블 타입은 `supabase/types.supabase.ts`에 모여 있습니다 (손으로 관리). 응답 타입은 서비스 파일에서 정의합니다.
+
 ```typescript
-// features/posts/types.ts
+// supabase/types.supabase.ts (일부)
 export interface Post {
   id: string;
+  company_id: string;
   title: string;
   url: string;
-  summary: string;
+  summary?: string;
   tags: string[];
   published_at: string;
-  company: {
-    name: string;
-    logo_url: string;
-  };
+  view_count: number;
+  bookmark_count: number;
+  // ...
 }
 
-export interface PostsResponse {
-  posts: Post[];
-  totalCount: number;
+export interface PostWithCompany extends Post {
+  company: Company;
+}
+
+// features/posts/services/fetch-posts.ts (일부)
+export interface GetPostsResponse {
+  posts: PostWithCompany[];
+  total: number;
+  page: number;
   totalPages: number;
+  hasNextPage: boolean;
+  hasPrevPage: boolean;
 }
 ```
 
@@ -528,8 +545,8 @@ export interface PostsResponse {
 const userId = user.id;
 
 // ✅ 필요한 주석
-// Cron Job에서 중복 수집 방지를 위해 URL로 중복 체크
-const existingPost = await supabase.from('posts').select('id').eq('url', post.url).single();
+// 트래킹 파라미터·끝 슬래시만 다른 같은 글이 두 번 저장되지 않도록 정규화 URL로 중복 체크
+const canonicalUrls = uniquePosts.map((post) => normalizeUrl(post.url));
 ```
 
 ### JSDoc (선택)
@@ -575,8 +592,8 @@ export async function fetchPosts(filters: PostFilters): Promise<PostsResponse> {
 feat: Push 알림 기능 추가
 
 - push_subscriptions 테이블 마이그레이션
-- /api/notifications/subscribe 엔드포인트 구현
-- NotificationSettings 컴포넌트 추가
+- saveSubscriptionAction 추가
+- notification-settings 컴포넌트 추가
 ```
 
 ---
@@ -593,7 +610,9 @@ NEXT_PUBLIC_SITE_URL;
 // ❌ 서버에서만 사용 (절대 클라이언트 노출 금지)
 SUPABASE_SERVICE_ROLE_KEY;
 CRON_SECRET;
+REVALIDATE_SECRET;
 OPENAI_API_KEY;
+VAPID_PRIVATE_KEY;
 ```
 
 ### XSS 방지
@@ -616,7 +635,7 @@ OPENAI_API_KEY;
 // ✅ 큰 컴포넌트는 동적 import
 import dynamic from 'next/dynamic';
 
-const HeavyComponent = dynamic(() => import('@/features/some/ui/HeavyComponent'), {
+const HeavyComponent = dynamic(() => import('@/features/some/ui/heavy-component'), {
   ssr: false,
   loading: () => <div>로딩 중...</div>
 });

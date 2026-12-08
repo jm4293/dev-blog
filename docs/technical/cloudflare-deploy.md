@@ -1,16 +1,17 @@
 # Cloudflare Workers 배포 가이드
 
-Vercel Hobby 한도(Fluid Active CPU) 초과로 Cloudflare Workers 무료 플랜으로 옮기기 위한 설정이다.
+Vercel Hobby 한도(Fluid Active CPU) 초과로 Cloudflare Workers 무료 플랜으로 옮겼고, 지금 운영 사이트는 이 설정으로 배포된다.
+(`vercel.json`·`.vercelignore`는 예전 파일이 남아 있는 것이며 배포에는 쓰이지 않는다.)
 Next.js를 [OpenNext Cloudflare 어댑터](https://opennext.js.org/cloudflare)로 빌드해 Worker 하나로 배포한다.
 
 ## 무료 플랜 한도와 대응
 
-| 한도               | 값           | 대응                                                                                     |
-| ------------------ | ------------ | ---------------------------------------------------------------------------------------- |
-| Worker 크기 (gzip) | 3MB          | 현재 약 2.3MB. 수집 전용 패키지(cheerio·rss-parser)를 앱 번들에서 분리, OG 이미지 정적화 |
-| 요청당 CPU         | 10ms         | ISR 캐시(R2) + 캐시 인터셉션, 페이지 번호 라우트 ISR 전환, proxy matcher 축소            |
-| 요청 수            | 하루 10만 건 | 정적 파일(`/_next/static`, `public/`)은 요청 수에 포함되지 않음                          |
-| 이미지 변환        | 월 5,000건   | `next/image` → IMAGES 바인딩                                                             |
+| 한도               | 값           | 대응                                                                                                                                 |
+| ------------------ | ------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Worker 크기 (gzip) | 3MB          | 현재 약 2.3MB. 수집 전용 패키지(cheerio·rss-parser)를 앱 번들에서 분리, OG 이미지 정적화                                             |
+| 요청당 CPU         | 10ms         | ISR 캐시(R2) + 캐시 인터셉션, 페이지 번호 라우트 ISR 전환, proxy matcher 축소                                                        |
+| 요청 수            | 하루 10만 건 | 정적 파일(`/_next/static`, `public/`)은 요청 수에 포함되지 않음                                                                      |
+| 이미지 변환        | 월 5,000건   | `next/image` → IMAGES 바인딩. 회사 로고(`public/company_logos/`)는 `unoptimized`로 정적 파일을 바로 내보내 변환·Worker 요청에서 뺀다 |
 
 CPU 한도를 넘은 요청은 Error 1102로 실패한다. 배포 후 Cloudflare 대시보드 → Workers → dev-blog → Observability에서
 `Exceeded CPU` 오류를 확인한다.
@@ -24,11 +25,12 @@ CPU 한도를 넘은 요청은 Error 1102로 실패한다. 배포 후 Cloudflare
 
 ## 구성 파일
 
-| 파일                  | 역할                                                          |
-| --------------------- | ------------------------------------------------------------- |
-| `wrangler.jsonc`      | Worker 이름, R2·D1·Durable Object·Images 바인딩               |
-| `open-next.config.ts` | ISR 캐시(R2), 태그 캐시(D1), 재검증 대기열(DO), 캐시 인터셉션 |
-| `public/_headers`     | `/_next/static/*` 장기 캐시 헤더                              |
+| 파일                                | 역할                                                           |
+| ----------------------------------- | -------------------------------------------------------------- |
+| `wrangler.jsonc`                    | Worker 이름, R2·D1·Durable Object·Images 바인딩                |
+| `open-next.config.ts`               | ISR 캐시(R2), 태그 캐시(D1), 재검증 대기열(DO), 캐시 인터셉션  |
+| `public/_headers`                   | `/_next/static/*` 장기 캐시, `/company_logos/*` 하루 캐시 헤더 |
+| `workers/fetch-cron/wrangler.jsonc` | 수집 크론·피드 우회 Worker (아래 「수집 크론 Worker」)         |
 
 ## 최초 1회 설정
 
@@ -74,6 +76,19 @@ npm run cf:deploy    # 빌드 + 배포
 - `proxy.ts`(Node 미들웨어)는 OpenNext Cloudflare에서 실험적 지원이다. 보호 라우트(`/bookmarks`, `/profile`)에서만 실행된다.
 - Push 알림 발송(`web-push`)은 로컬 Workers 런타임에서 가짜 구독으로 VAPID 서명·암호화·발송 경로만 확인했다 (푸시 서버가 410으로 응답). 실제 구독자 발송은 수집 워크플로 로그로 확인한다.
 - `proxy.ts`는 Supabase 세션 쿠키 갱신도 맡고 있어 제거하지 않는다 (서버 컴포넌트는 갱신된 쿠키를 저장할 수 없다).
+
+## 레이트 리밋
+
+`utils/rate-limit.ts`의 제한은 메모리 방식이라 Worker 인스턴스(isolate)마다 따로 센다. 한 IP가 같은 지점·같은 인스턴스로 몰릴 때만 막히는 보조 수단이다.
+IP는 Cloudflare가 넣는 `cf-connecting-ip`를 먼저 쓴다(클라이언트가 위조할 수 없음). `x-real-ip`·`x-forwarded-for`는 로컬 개발처럼 그 헤더가 없을 때만 쓴다.
+
+실제 차단은 Cloudflare 대시보드의 레이트 리밋 규칙으로 한다(무료 플랜 1개).
+
+- 위치: Cloudflare 대시보드 → devblog.kr → 보안(Security) → WAF → 레이트 리밋 규칙(Rate limiting rules)
+- 조건 예: `URI 경로가 /api/ 로 시작` (`starts_with(http.request.uri.path, "/api/")`), 같은 IP 기준
+- 한도 예: 10초에 30건 넘으면 10초 차단 (무료 플랜은 기간·차단 시간이 10초로 정해져 있음)
+- 차단된 요청은 Worker까지 오지 않아 무료 요청 한도도 아낀다.
+- `/api/revalidate`·`/api/notifications/send`·`/api/feed-proxy`는 수집 작업이 짧은 시간에 여러 번 부를 수 있으니, 규칙을 넣은 뒤 다음 수집 실행이 429 없이 끝나는지 확인한다.
 
 ## 수집 크론 Worker (`workers/fetch-cron`)
 

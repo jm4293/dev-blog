@@ -42,34 +42,38 @@
 
 ## 🎨 사용 가능한 CSS 변수 클래스
 
+값은 `app/globals.css`의 HSL 변수입니다 (`hsl(var(--background))` 형태로 쓰임). 아래 표는 참고용이니 정확한 값은 globals.css를 보세요.
+
 ### 배경 색상
 
-| 클래스          | 용도          | 라이트    | 다크      |
-| --------------- | ------------- | --------- | --------- |
-| `bg-background` | 페이지 배경   | `#FAFAFA` | `#141414` |
-| `bg-card`       | 카드 배경     | `#FFFFFF` | `#1C1C1C` |
-| `bg-muted`      | 보조 배경     | `#F2F2F2` | `#292929` |
-| `bg-secondary`  | 세컨더리 배경 | `#F2F2F2` | `#292929` |
+| 클래스          | 용도          | 라이트 (HSL)   | 다크 (HSL)    |
+| --------------- | ------------- | -------------- | ------------- |
+| `bg-background` | 페이지 배경   | `255 40% 98%`  | `225 35% 4%`  |
+| `bg-card`       | 카드 배경     | `255 40% 100%` | `225 22% 11%` |
+| `bg-muted`      | 보조 배경     | `230 15% 95%`  | `225 18% 16%` |
+| `bg-secondary`  | 세컨더리 배경 | `230 15% 95%`  | `225 18% 16%` |
 
 ### 텍스트 색상
 
-| 클래스                  | 용도        | 라이트    | 다크      |
-| ----------------------- | ----------- | --------- | --------- |
-| `text-foreground`       | 기본 텍스트 | `#212121` | `#EBEBEB` |
-| `text-muted-foreground` | 보조 텍스트 | `#707070` | `#949494` |
+| 클래스                  | 용도        | 라이트 (HSL)  | 다크 (HSL)    |
+| ----------------------- | ----------- | ------------- | ------------- |
+| `text-foreground`       | 기본 텍스트 | `225 18% 14%` | `225 10% 94%` |
+| `text-muted-foreground` | 보조 텍스트 | `225 10% 42%` | `225 8% 62%`  |
 
 ### 테두리 색상
 
-| 클래스          | 용도        | 라이트    | 다크      |
-| --------------- | ----------- | --------- | --------- |
-| `border-border` | 기본 테두리 | `#E0E0E0` | `#333333` |
+| 클래스          | 용도        | 라이트 (HSL)  | 다크 (HSL)    |
+| --------------- | ----------- | ------------- | ------------- |
+| `border-border` | 기본 테두리 | `225 15% 88%` | `225 16% 23%` |
 
 ### 특수 색상
 
-| 클래스                          | 용도      | 설명                      |
-| ------------------------------- | --------- | ------------------------- |
-| `bg-foreground text-background` | 강조 버튼 | 배경/텍스트 색상 반전     |
-| `text-destructive`              | 삭제/경고 | 빨간색 (라이트/다크 동일) |
+| 클래스                          | 용도      | 설명                                |
+| ------------------------------- | --------- | ----------------------------------- |
+| `bg-foreground text-background` | 강조 버튼 | 배경/텍스트 색상 반전               |
+| `text-destructive`              | 삭제/경고 | 빨간색 (라이트/다크 값이 조금 다름) |
+| `text-sapphire`                 | 포인트색  | 파란 강조색 (`--sapphire`)          |
+| `text-success`                  | 성공 표시 | 초록색 (`--success`)                |
 
 ---
 
@@ -78,36 +82,20 @@
 ### 정의 위치: `app/globals.css`
 
 ```css
-.glass-sidebar {
-  background: rgba(255, 255, 255, 0.7);
-  backdrop-filter: blur(10px);
-  border-right: 1px solid rgba(0, 0, 0, 0.1);
-}
-
-.glass-card {
-  background: rgba(255, 255, 255, 0.8);
-  backdrop-filter: blur(20px);
-  border: 1px solid rgba(0, 0, 0, 0.1);
-}
-
-.glass-modal {
-  background: rgba(255, 255, 255, 0.95);
-  backdrop-filter: blur(30px);
-}
-
-/* 다크모드 */
-.dark .glass-sidebar {
-  background: rgba(28, 28, 28, 0.7);
-  border-right: 1px solid rgba(255, 255, 255, 0.1);
-}
-
-.dark .glass-card {
-  background: rgba(28, 28, 28, 0.8);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-}
-
-.dark .glass-modal {
-  background: rgba(28, 28, 28, 0.95);
+@layer utilities {
+  /* CSS 변수를 쓰므로 다크/라이트가 자동으로 바뀜 */
+  .glass {
+    @apply border border-border/60 bg-background/70 shadow-sm backdrop-blur-xl;
+  }
+  .glass-card {
+    @apply border border-border/80 bg-card/80 shadow-sm backdrop-blur-md;
+  }
+  .glass-modal {
+    @apply border border-border/60 bg-background/90 shadow-xl backdrop-blur-2xl;
+  }
+  .glass-sidebar {
+    @apply border-r border-border/50 bg-background/85 shadow-lg backdrop-blur-xl;
+  }
 }
 ```
 
@@ -203,7 +191,7 @@
 <button className="px-4 py-2 bg-muted text-foreground rounded-lg hover:bg-secondary transition">
 
 // 위험 버튼
-<button className="px-4 py-2 bg-destructive text-white rounded-lg hover:opacity-90 transition">
+<button className="px-4 py-2 bg-destructive text-destructive-foreground rounded-lg hover:opacity-90 transition">
 ```
 
 ---

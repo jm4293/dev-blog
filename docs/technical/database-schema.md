@@ -2,6 +2,8 @@
 
 devBlog.kr의 Supabase PostgreSQL 데이터베이스 구조를 상세히 설명합니다.
 
+> 원본은 `supabase/migrations/*.sql`입니다. 앱에서 쓰는 TypeScript 타입은 `supabase/types.supabase.ts`(손으로 관리)에 있습니다.
+
 ---
 
 ## 📊 테이블 구조
@@ -19,6 +21,7 @@ CREATE TABLE companies (
   blog_url TEXT NOT NULL,                  -- 블로그 메인 URL
   rss_url TEXT NOT NULL,                   -- RSS 피드 URL
   description TEXT,                        -- 기업 설명
+  description_en TEXT,                     -- 기업 설명 (영문)
   is_active BOOLEAN DEFAULT true,          -- 활성화 여부 (수집 대상)
   is_featured BOOLEAN DEFAULT false,       -- 인기 블로그 여부
   created_at TIMESTAMPTZ DEFAULT NOW(),
@@ -28,13 +31,14 @@ CREATE TABLE companies (
 -- 인덱스
 CREATE INDEX idx_companies_is_active ON companies(is_active);
 CREATE INDEX idx_companies_is_featured ON companies(is_featured);
+CREATE INDEX idx_companies_name_en ON companies(name_en);
 ```
 
 **컬럼 설명:**
 
-- `is_active`: false면 Cron Job에서 수집 제외
+- `is_active`: false면 수집 스크립트(`scripts/fetch-posts.ts`)에서 수집 제외
 - `is_featured`: true면 메인 페이지 "인기 블로그"에 표시
-- `logo_url`: `/company_logos/{company_name}.webp` 형식
+- `logo_url`: `/company_logos/{파일명}.webp` 형식 (`public/company_logos/`의 정적 파일)
 
 **예시 데이터:**
 
@@ -52,10 +56,11 @@ INSERT INTO companies (name, name_en, blog_url, rss_url, is_featured) VALUES
 
 ```sql
 CREATE TABLE posts (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  company_id UUID REFERENCES companies(id) ON DELETE CASCADE,
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  company_id UUID NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
   title TEXT NOT NULL,                     -- 게시글 제목
-  url TEXT NOT NULL UNIQUE,                -- 게시글 원본 URL (중복 방지)
+  url TEXT NOT NULL UNIQUE,                -- 게시글 원본 URL (표시·이동용)
+  canonical_url TEXT NOT NULL,             -- 정규화 URL (중복 판정 전용, UNIQUE)
   content TEXT,                            -- 게시글 본문 (현재 미사용)
   summary TEXT,                            -- 게시글 요약 (RSS description)
   author VARCHAR(255),                     -- 작성자
@@ -72,12 +77,16 @@ CREATE TABLE posts (
 CREATE INDEX idx_posts_company_id ON posts(company_id);
 CREATE INDEX idx_posts_published_at ON posts(published_at DESC);
 CREATE INDEX idx_posts_tags ON posts USING GIN(tags);
-CREATE INDEX idx_posts_title_search ON posts USING GIN(to_tsvector('korean', title));
+CREATE INDEX idx_posts_url ON posts(url);
+CREATE INDEX idx_posts_created_at ON posts(created_at DESC);
+CREATE UNIQUE INDEX uq_posts_canonical_url ON posts(canonical_url);
+CREATE INDEX idx_posts_engagement ON posts(published_at DESC, bookmark_count DESC, view_count DESC);
 ```
 
 **컬럼 설명:**
 
-- `url`: UNIQUE 제약으로 중복 수집 방지
+- `url`: UNIQUE 제약
+- `canonical_url`: 트래킹 파라미터·끝 슬래시 등을 정리한 URL. 같은 글이 표기만 달라 두 번 저장되는 것을 막음 (`utils/normalize-url.ts`)
 - `tags`: PostgreSQL 배열 타입, GIN 인덱스로 빠른 검색
 - `content`: 저작권 이슈로 현재 저장 안 함 (NULL)
 - `summary`: RSS description 필드에서 가져옴 (2-3줄)
@@ -91,7 +100,8 @@ CREATE INDEX idx_posts_title_search ON posts USING GIN(to_tsvector('korean', tit
 
 - `published_at DESC`: 최신순 정렬 최적화
 - `GIN(tags)`: 배열 검색 최적화 (WHERE tags @> ARRAY['React'])
-- `GIN(to_tsvector('korean', title))`: 전문 검색 (Full-text)
+- `idx_posts_engagement`: 최근 인기 글(트렌딩) 조회
+- 검색은 전문 검색 인덱스 없이 제목·요약 `ilike`로 처리
 
 ---
 
@@ -146,14 +156,19 @@ CREATE TABLE tags (
   category VARCHAR(50),                    -- 카테고리 (예: "Frontend")
   usage_count INT DEFAULT 0,               -- 사용 횟수 (통계용)
   is_featured BOOLEAN DEFAULT false,       -- 인기 태그 여부
-  created_at TIMESTAMPTZ DEFAULT NOW()
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
 -- 인덱스
 CREATE INDEX idx_tags_name ON tags(name);
 CREATE INDEX idx_tags_category ON tags(category);
+CREATE INDEX idx_tags_usage_count ON tags(usage_count DESC);
 CREATE INDEX idx_tags_is_featured ON tags(is_featured);
+CREATE INDEX idx_tags_featured_usage ON tags(is_featured DESC, usage_count DESC);
 ```
+
+- `usage_count`: posts.tags가 바뀌면 트리거(`trg_sync_tag_usage_count`)로 자동 동기화
 
 **태그 카테고리:**
 
@@ -167,8 +182,8 @@ CREATE INDEX idx_tags_is_featured ON tags(is_featured);
 
 **중요:**
 
-- ❌ **AI로 새 태그 생성 안 함** (비용 절감)
-- ✅ **키워드 매칭**: 제목/내용에서 키워드 찾아 기존 태그 선택
+- ❌ **AI로 새 태그 생성 안 함**
+- ✅ **기존 태그에서 선택**: 수집할 때 OpenAI(gpt-4o-mini)가 제목·요약을 보고 tags 테이블 목록 안에서 3~5개 선택, 목록에 없는 이름은 버림
 - ✅ **추가 시**: 관리자가 테이블에 수동 INSERT
 
 **예시 데이터:**
@@ -262,13 +277,78 @@ CREATE POLICY "Users can manage own preferences" ON notification_preferences
 
 ---
 
+### 7. `recent_views` (최근 본 글, 로그인 사용자)
+
+로그인 사용자의 최근 본 글을 저장합니다. 비로그인 사용자는 브라우저 localStorage(최대 20개)를 씁니다.
+
+| 컬럼        | 설명                 |
+| ----------- | -------------------- |
+| `id`        | PK                   |
+| `user_id`   | Supabase Auth 사용자 |
+| `post_id`   | 게시글 ID            |
+| `viewed_at` | 본 시각              |
+
+> 이 테이블의 생성 SQL은 `supabase/migrations/`에 없습니다. 컬럼은 코드(`supabase/types.supabase.ts`의 `RecentView`, `app/api/recent-views/route.ts`) 기준입니다.
+
+---
+
+### 8. `requests` (블로그·태그 추가 요청)
+
+`/request` 페이지에서 받은 요청을 저장합니다.
+
+```sql
+CREATE TABLE requests (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  type VARCHAR(50) NOT NULL CHECK (type IN ('company', 'tag', 'other')),
+  company_name VARCHAR(255),
+  tag_name VARCHAR(255),
+  blog_url TEXT,
+  message TEXT NOT NULL,
+  email VARCHAR(255),
+  status VARCHAR(50) DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected', 'completed')),
+  admin_notes TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+```
+
+---
+
+### 9. `announcements` (새로운 소식)
+
+`/announcements` 페이지의 공지를 저장합니다.
+
+```sql
+CREATE TABLE announcements (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  title VARCHAR(255) NOT NULL,
+  content TEXT NOT NULL,
+  type announcement_type NOT NULL DEFAULT 'update', -- bug_fix, new_feature, new_company, new_tag, update, maintenance
+  emoji VARCHAR(10) NOT NULL DEFAULT '📢',
+  is_pinned BOOLEAN DEFAULT false,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+```
+
+---
+
+### 함수·트리거
+
+- `increment_post_view(p_post_id UUID)`: 「전체 읽기」 클릭 시 `posts.view_count` +1 (anon·authenticated 실행 가능)
+- `trg_sync_post_bookmark_count` (bookmarks): `posts.bookmark_count` 동기화
+- `trg_sync_tag_usage_count` (posts): `tags.usage_count` 동기화
+
+---
+
 ## 🔒 Row Level Security (RLS)
 
 ### 기본 원칙
 
 - **모든 테이블에 RLS 활성화**
 - **사용자별 데이터 격리** (auth.uid() 확인)
-- **공개 데이터는 SELECT만 허용** (posts, companies)
+- **공개 데이터는 SELECT만 허용** (posts, companies, tags)
+- ⚠️ 다만 `011_add_posts_update_policy.sql`에는 posts의 INSERT·UPDATE를 누구에게나 허용하는 정책(`Allow all inserts/updates on posts`)이 들어 있습니다. 수집은 service role 키로 하므로 이 정책이 꼭 필요하지는 않습니다. 운영 DB에 적용돼 있는지는 따로 확인해 주세요.
 
 ### RLS 정책 예시
 
@@ -302,26 +382,17 @@ CREATE POLICY "Users can delete own bookmarks" ON bookmarks
 
 ### 네이밍 규칙
 
-`{timestamp}_{description}.sql`
+`{세 자리 번호}_{description}.sql`
 
-**예시:**
+**예시 (실제 파일):**
 
-- `20240101000000_initial_schema.sql`
-- `20240102000000_add_companies.sql`
-- `20240103000000_add_posts.sql`
-- `20240104000000_add_bookmarks.sql`
-- `20240105000000_add_tags.sql`
-- `20240106000000_add_rls_policies.sql`
+- `001_create_companies.sql`
+- `002_create_posts.sql`
+- `005_add_rls_policies.sql`
+- `018_add_post_engagement.sql`
+- `023_canonical_url_unique.sql` (현재 마지막 번호)
 
-### 새 마이그레이션 생성
-
-```bash
-# 로컬
-supabase migration new add_feature_name
-
-# 프로덕션 적용
-supabase db push
-```
+새 파일은 마지막 번호 다음 번호로 만듭니다.
 
 ---
 
@@ -336,7 +407,8 @@ supabase db push
 
 - **`posts.published_at DESC`**: 최신순 정렬
 - **`posts.tags (GIN)`**: 배열 검색 (`WHERE tags @> ARRAY['React']`)
-- **`posts.title (GIN to_tsvector)`**: 전문 검색 (`WHERE to_tsvector('korean', title) @@ to_tsquery('리액트')`)
+- **`posts.canonical_url (UNIQUE)`**: 중복 저장 방지
+- **`posts (published_at, bookmark_count, view_count)`**: 트렌딩 조회
 
 ### 3. 필터링 인덱스
 
@@ -356,7 +428,7 @@ FROM posts p
 JOIN companies c ON p.company_id = c.id
 WHERE c.is_active = true
 ORDER BY p.published_at DESC
-LIMIT 20 OFFSET 0;
+LIMIT 18 OFFSET 0;  -- 한 페이지 18개 (PAGINATION.ITEMS_PER_PAGE)
 ```
 
 ### 태그 필터링 (OR 조건)
@@ -409,5 +481,5 @@ LIMIT 8;
 ## 📚 관련 문서
 
 - [API 명세](./api-specification.md) - 각 테이블의 CRUD API
-- [프로젝트 개요](./project-overview.md) - 프로젝트 맥락
-- [Agent 가이드라인](./agent-guidelines.md) - DB 작업 시 주의사항
+- [프로젝트 개요](../core/project-overview.md) - 프로젝트 맥락
+- [Agent 가이드라인](../core/agent-guidelines.md) - DB 작업 시 주의사항

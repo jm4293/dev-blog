@@ -38,6 +38,9 @@ export async function GET(request: NextRequest) {
 
 - `RATE_LIMIT_CONFIG.PUBLIC`: 100 요청/시간 (공개 API)
 - `RATE_LIMIT_CONFIG.AUTHENTICATED`: 1,000 요청/시간 (인증 API)
+- `RATE_LIMIT_CONFIG.LOGIN`: 5 요청/15분, `RATE_LIMIT_CONFIG.REQUEST_FORM`: 5 요청/시간 (정의만 있고 지금 쓰는 곳은 없음)
+
+> 카운터는 메모리에 IP별로 저장됩니다(`utils/rate-limit.ts`). Worker 인스턴스마다 따로 세므로 정확한 전역 한도는 아닙니다.
 
 ---
 
@@ -183,21 +186,23 @@ return NextResponse.json({
 });
 ```
 
-### 2. CRON_SECRET 인증 (내부 API)
+### 2. 시크릿 인증 (내부 API)
+
+- `/api/notifications/send`: `CRON_SECRET`
+- `/api/revalidate`, `/api/feed-proxy`: `REVALIDATE_SECRET`
 
 ```typescript
+// 서버 전용 — 배럴(@/utils)에 없으므로 직접 경로로 import
+import { secureCompare } from '@/utils/secure-compare';
+
 export async function POST(request: NextRequest) {
-  // CRON_SECRET 인증
+  // CRON_SECRET 인증 (Bearer 토큰)
   const authHeader = request.headers.get('authorization');
+  const token = authHeader?.startsWith('Bearer ') ? authHeader.substring(7) : null;
 
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+  // `===` 대신 상수 시간 비교 (타이밍 공격 방지)
+  if (!secureCompare(token, process.env.CRON_SECRET)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
-
-  const token = authHeader.substring(7);
-
-  if (token !== process.env.CRON_SECRET) {
-    return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
   }
 
   // ... 내부 API 로직
@@ -221,5 +226,5 @@ export async function POST(request: NextRequest) {
 
 ## 📚 참고 문서
 
-- [API 명세](../../../docs/api-specification.md)
+- [API 명세](../../../docs/technical/api-specification.md)
 - [Rate Limiting 설정](../../../utils/rate-limit.ts)
