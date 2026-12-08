@@ -139,6 +139,26 @@ function extractTextFromHtml(html: string | undefined): string {
 }
 
 /**
+ * 피드 항목의 링크를 절대 URL로 바꾼다.
+ * - 일부 피드(카카오뱅크 등)는 `/posts/...` 같은 상대경로를 준다. 그대로 저장하면
+ *   카드 링크가 원문이 아니라 우리 사이트 안의 없는 주소(404)로 나간다.
+ * - http(s)가 아니거나 해석할 수 없으면 빈 문자열 (호출부에서 걸러진다)
+ */
+export function resolveItemUrl(link: string | undefined, rssUrl: string): string {
+  const trimmed = link?.trim();
+  if (!trimmed) {
+    return '';
+  }
+
+  try {
+    const resolved = new URL(trimmed, rssUrl);
+    return resolved.protocol === 'http:' || resolved.protocol === 'https:' ? resolved.toString() : '';
+  } catch {
+    return '';
+  }
+}
+
+/**
  * RSS 피드에서 게시글 파싱
  */
 export async function parseRssFeed(rssUrl: string): Promise<ParsedPost[]> {
@@ -156,7 +176,7 @@ export async function parseRssFeed(rssUrl: string): Promise<ParsedPost[]> {
       .map((item) => ({
         // 일부 피드는 제목에 개행/연속 공백이 섞여 있어 정규화
         title: (item.title || 'No Title').replace(/\s+/g, ' ').trim(),
-        url: item.link || '',
+        url: resolveItemUrl(item.link, rssUrl),
         summary: extractTextFromHtml(item.content || item.description),
         author: item.creator || item.author,
         publishedAt: item.pubDate ? new Date(item.pubDate).toISOString() : new Date().toISOString(),
