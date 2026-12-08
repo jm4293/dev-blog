@@ -5,7 +5,7 @@ import { ConsoleBranding } from '@/components/branding';
 import { RegisterServiceWorker } from '@/components/pwa/register-service-worker';
 import { ToastContainer } from '@/components/toast';
 import { OfflineBanner } from '@/components/ui';
-import { QueryProvider } from '../lib/query-provider';
+import { QueryProvider } from '@/lib/query-provider';
 import { pretendard } from './fonts';
 import './globals.css';
 import { GoogleAnalytics } from './GoogleAnalytics';

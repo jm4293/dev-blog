@@ -56,8 +56,9 @@ export function NotificationInterests({ preferences }: NotificationInterestsProp
   const selectedCompanyIds = preferences.subscribed_company_ids;
   const isAllSelected = selectedTags.length === 0 && selectedCompanyIds.length === 0;
 
-  const companies = companiesData?.companies || [];
-  const tags = tagsData?.tags || [];
+  // `|| []` 는 렌더마다 새 배열이라 아래 useMemo 가 매번 다시 계산된다 — 데이터가 바뀔 때만 새로 만든다
+  const companies = useMemo(() => companiesData?.companies || [], [companiesData]);
+  const tags = useMemo(() => tagsData?.tags || [], [tagsData]);
 
   const selectedCompanies = useMemo(
     () => companies.filter((company) => selectedCompanyIds.includes(company.id)),
