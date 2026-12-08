@@ -348,7 +348,11 @@ CREATE TABLE announcements (
 - **모든 테이블에 RLS 활성화**
 - **사용자별 데이터 격리** (auth.uid() 확인)
 - **공개 데이터는 SELECT만 허용** (posts, companies, tags)
-- ⚠️ 다만 `011_add_posts_update_policy.sql`에는 posts의 INSERT·UPDATE를 누구에게나 허용하는 정책(`Allow all inserts/updates on posts`)이 들어 있습니다. 수집은 service role 키로 하므로 이 정책이 꼭 필요하지는 않습니다. 운영 DB에 적용돼 있는지는 따로 확인해 주세요.
+- ⚠️ 마이그레이션에 남아 있는 누구나 쓰기·조회 정책은 쓰지 않으므로 운영 DB에서 지웁니다(2026-12-08 정리 SQL 안내).
+  - `011_add_posts_update_policy.sql`의 `Allow all inserts/updates on posts`: 수집은 service role 키(RLS 우회)로, 조회수는 `increment_post_view` 함수로 올리므로 필요 없음
+  - `008_create_requests.sql`의 `Admins can update requests`: 상태 수정은 Supabase 대시보드에서만 함
+  - `008_create_requests.sql`의 `Admins can view all requests`: requests 에는 손님 이메일이 있어 누구나 조회하면 안 됨. 요청하기 폼의 스팸 검사는 관리자 클라이언트로 조회하도록 바꿨으므로(`features/request/actions/request-submit.action.ts`) 그 코드가 배포된 뒤에 지움
+  - 새 마이그레이션으로 이런 정책을 다시 만들지 않습니다. 서버 전용 쓰기·조회는 `createSupabaseAdminClient()`를 씁니다.
 
 ### RLS 정책 예시
 

@@ -1,7 +1,7 @@
 'use server';
 
 import sanitizeHtml from 'sanitize-html';
-import { createSupabaseServerClient } from '@/supabase/server.supabase';
+import { createSupabaseAdminClient, createSupabaseServerClient } from '@/supabase/server.supabase';
 
 export interface RequestFormData {
   type: 'company' | 'tag' | 'other';
@@ -69,21 +69,23 @@ export const submitRequestAction = async (formData: RequestFormData) => {
       throw new Error('유효하지 않은 이메일 주소입니다.');
     }
 
-    const supabase = await createSupabaseServerClient();
+    // 스팸 검사 조회는 관리자 클라이언트(RLS 우회)로 한다 — requests 에는 손님 이메일이 있어
+    // 누구나 조회 가능한 RLS 정책을 둘 수 없다. 저장은 아래에서 일반 클라이언트(INSERT 정책)로 한다.
+    const [supabase, adminSupabase] = await Promise.all([createSupabaseServerClient(), createSupabaseAdminClient()]);
 
     // 스팸 검사 2건 병렬 조회 (서로 독립인 쿼리)
     const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString();
     const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000).toISOString();
 
-    const [{ data: recentRequests, error: countError }, { data: duplicateRequests, error: duplicateError }] =
+    const [{ count: recentCount, error: countError }, { data: duplicateRequests, error: duplicateError }] =
       await Promise.all([
-        // 최근 요청 수 확인 (Rate Limiting)
-        supabase
+        // 최근 요청 수 확인 (Rate Limiting) — 행은 받지 않고 개수만
+        adminSupabase
           .from('requests' as any)
-          .select('id', { count: 'exact' })
+          .select('id', { count: 'exact', head: true })
           .gte('created_at', oneHourAgo),
         // 중복 요청 방지 (같은 내용의 최근 요청 확인)
-        supabase
+        adminSupabase
           .from('requests' as any)
           .select('id')
           .eq('message', sanitizedData.message)
@@ -91,7 +93,7 @@ export const submitRequestAction = async (formData: RequestFormData) => {
       ]);
 
     if (countError) {
-    } else if (recentRequests && recentRequests.length >= 10) {
+    } else if ((recentCount ?? 0) >= 10) {
       throw new Error('너무 많은 요청이 접수되었습니다. 1시간 후에 다시 시도해주세요.');
     }
 
