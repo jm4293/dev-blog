@@ -18,12 +18,12 @@ jobs:
 
     steps:
       - name: 저장소 코드 가져오기
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
-      - name: Node.js 20 설치
-        uses: actions/setup-node@v4
+      - name: Node.js 22 설치
+        uses: actions/setup-node@v6
         with:
-          node-version: '20'
+          node-version: '22'
           cache: 'npm'
 
       - name: 패키지 설치
@@ -45,11 +45,11 @@ jobs:
     steps:
       # 빌드에 필요한 공개 값(NEXT_PUBLIC_*)은 커밋된 .env.production에서 읽는다 — 시크릿 불필요
       - name: 저장소 코드 가져오기
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       # wrangler 4는 Node 22.12 이상이 필요하다 (20에서는 크기 검사 단계가 바로 실패)
       - name: Node.js 22 설치
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: '22'
           cache: 'npm'
