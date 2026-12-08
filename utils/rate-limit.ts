@@ -1,6 +1,6 @@
 /**
  * Rate Limiting 유틸리티
- * 메모리 기반 IP 주소 Rate Limiting
+ * 메모리 기반 IP 주소 Rate Limiting (Worker 인스턴스마다 따로 세는 보조 수단)
  */
 
 interface RateLimitRecord {
@@ -88,13 +88,17 @@ export function checkRateLimit(
 /**
  * 요청 헤더에서 클라이언트 IP 추출 (Server Action의 headers()용)
  *
- * x-vercel-forwarded-for는 Vercel 플랫폼이 덮어쓰므로 클라이언트가 위조할 수 없다.
- * x-forwarded-for만 신뢰하면 헤더 위조로 rate limit을 우회할 수 있어 우선순위를 둔다.
+ * cf-connecting-ip는 Cloudflare가 직접 넣는 값이라 클라이언트가 위조할 수 없다 (운영 배포처: Cloudflare Workers).
+ * x-real-ip·x-forwarded-for는 클라이언트가 보낸 값이 그대로 올 수 있어 로컬 개발 등 cf-connecting-ip가 없을 때만 쓴다.
+ * (Vercel 시절의 x-vercel-forwarded-for는 Cloudflare에서는 오지 않으므로 제거)
+ *
+ * 참고: 이 메모리 방식 제한은 Worker 인스턴스(isolate)마다 따로 세어져 보조 수단일 뿐이다.
+ * 실제 차단은 Cloudflare 대시보드의 레이트 리밋 규칙으로 한다 (docs/technical/cloudflare-deploy.md).
  */
 export function extractIPFromHeaders(headersList: Headers): string {
-  const vercelForwarded = headersList.get('x-vercel-forwarded-for');
-  if (vercelForwarded) {
-    return vercelForwarded.split(',')[0].trim();
+  const cfConnectingIP = headersList.get('cf-connecting-ip');
+  if (cfConnectingIP) {
+    return cfConnectingIP.trim();
   }
 
   const realIP = headersList.get('x-real-ip');
