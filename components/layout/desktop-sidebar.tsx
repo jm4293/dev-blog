@@ -1,12 +1,12 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useTheme } from '@/hooks';
 import { MENU_ITEMS } from '@/utils';
 import { Code2, LogIn, Moon, Sun } from 'lucide-react';
 import { useLoginModal, useUser } from '@/features/auth';
+import { HoverPrefetchLink } from '@/components/ui';
 
 const COLLAPSED_W = 64;
 const EXPANDED_W = 240;
@@ -123,7 +123,7 @@ export function DesktopSidebar() {
     >
       {/* Logo */}
       <div className="flex h-16 items-center px-4 py-3">
-        <Link href="/posts" className="flex min-w-0 items-center gap-3">
+        <HoverPrefetchLink href="/posts" className="flex min-w-0 items-center gap-3">
           <Code2 className="h-6 w-6 flex-shrink-0 text-foreground" />
           <span
             ref={logoLabelRef}
@@ -132,7 +132,7 @@ export function DesktopSidebar() {
           >
             devBlog.kr
           </span>
-        </Link>
+        </HoverPrefetchLink>
       </div>
 
       {/* Nav Items */}
@@ -144,9 +144,10 @@ export function DesktopSidebar() {
           const showLoginRequired = requiresAuth && !isLoggedIn;
 
           return (
-            <Link
+            <HoverPrefetchLink
               key={item.href}
               href={item.href}
+              disablePrefetch={showLoginRequired}
               onClick={(event) => {
                 // 비로그인 상태로 로그인 전용 메뉴를 누르면 이동 대신 로그인 모달 (로그인 후 해당 메뉴로 복귀)
                 if (requiresAuth && user === null) {
@@ -170,7 +171,7 @@ export function DesktopSidebar() {
                 {item.label}
                 {showLoginRequired && <span className="text-xs text-muted-foreground opacity-75">(로그인 필요)</span>}
               </span>
-            </Link>
+            </HoverPrefetchLink>
           );
         })}
       </nav>

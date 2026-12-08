@@ -1,13 +1,13 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { toggleMobileMenuAtom } from '@/atoms';
 import { useBackClose, useClickOutside } from '@/hooks';
 import { cn, MENU_ITEMS } from '@/utils';
 import { useAtom } from 'jotai';
 import { useLoginModal, useUser } from '@/features/auth';
+import { HoverPrefetchLink } from '@/components/ui';
 
 export function MobileMenu() {
   const pathname = usePathname();
@@ -62,9 +62,10 @@ export function MobileMenu() {
           const showLoginRequired = requiresAuth && !isLoggedIn;
 
           return (
-            <Link
+            <HoverPrefetchLink
               key={item.href}
               href={item.href}
+              disablePrefetch={showLoginRequired}
               tabIndex={isOpen ? 0 : -1}
               className={cn(
                 'flex items-center justify-between rounded-lg px-4 py-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground/30 focus-visible:ring-offset-1',
@@ -81,7 +82,7 @@ export function MobileMenu() {
             >
               <span>{item.label}</span>
               {showLoginRequired && <span className="text-xs text-muted-foreground opacity-75">(로그인 필요)</span>}
-            </Link>
+            </HoverPrefetchLink>
           );
         })}
 

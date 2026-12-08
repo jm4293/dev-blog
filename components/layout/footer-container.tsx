@@ -1,5 +1,5 @@
-import Link from 'next/link';
 import packageJson from '@/package.json';
+import { HoverPrefetchLink } from '@/components/ui';
 
 export function FooterContainer() {
   return (
@@ -11,24 +11,36 @@ export function FooterContainer() {
             <span className="font-semibold text-foreground">탐색</span>
             <ul className="flex flex-wrap justify-center gap-4 sm:gap-6">
               <li>
-                <Link href="/posts" className="text-muted-foreground transition-colors hover:text-foreground">
+                <HoverPrefetchLink
+                  href="/posts"
+                  className="text-muted-foreground transition-colors hover:text-foreground"
+                >
                   포스트
-                </Link>
+                </HoverPrefetchLink>
               </li>
               <li>
-                <Link href="/tags" className="text-muted-foreground transition-colors hover:text-foreground">
+                <HoverPrefetchLink
+                  href="/tags"
+                  className="text-muted-foreground transition-colors hover:text-foreground"
+                >
                   태그별 보기
-                </Link>
+                </HoverPrefetchLink>
               </li>
               <li>
-                <Link href="/companies" className="text-muted-foreground transition-colors hover:text-foreground">
+                <HoverPrefetchLink
+                  href="/companies"
+                  className="text-muted-foreground transition-colors hover:text-foreground"
+                >
                   기업별 보기
-                </Link>
+                </HoverPrefetchLink>
               </li>
               <li>
-                <Link href="/digest" className="text-muted-foreground transition-colors hover:text-foreground">
+                <HoverPrefetchLink
+                  href="/digest"
+                  className="text-muted-foreground transition-colors hover:text-foreground"
+                >
                   주간 인기글
-                </Link>
+                </HoverPrefetchLink>
               </li>
             </ul>
           </div>
@@ -46,14 +58,20 @@ export function FooterContainer() {
                 </a>
               </li> */}
               <li>
-                <Link href="/terms" className="text-muted-foreground transition-colors hover:text-foreground">
+                <HoverPrefetchLink
+                  href="/terms"
+                  className="text-muted-foreground transition-colors hover:text-foreground"
+                >
                   이용약관
-                </Link>
+                </HoverPrefetchLink>
               </li>
               <li>
-                <Link href="/privacy-policy" className="text-muted-foreground transition-colors hover:text-foreground">
+                <HoverPrefetchLink
+                  href="/privacy-policy"
+                  className="text-muted-foreground transition-colors hover:text-foreground"
+                >
                   개인정보 처리방침
-                </Link>
+                </HoverPrefetchLink>
               </li>
             </ul>
           </div>
