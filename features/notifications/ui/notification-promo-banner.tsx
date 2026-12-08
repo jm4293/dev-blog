@@ -1,11 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
 import { getLocalStorage, setLocalStorage } from '@/utils';
 import { useQuery } from '@tanstack/react-query';
 import { Bell, X } from 'lucide-react';
 import { useUser } from '@/features/auth';
+import { HoverPrefetchLink } from '@/components/ui';
 import { queryKeys } from '@/lib/query-keys';
 import type { PreferencesResponse } from '../types';
 
@@ -53,12 +53,12 @@ export function NotificationPromoBanner() {
         <p className="text-sm font-medium text-foreground">새 글 알림 받아보세요</p>
         <p className="text-xs text-muted-foreground">관심 태그·회사의 새 글이 올라오면 푸시로 알려드려요.</p>
       </div>
-      <Link
+      <HoverPrefetchLink
         href="/profile"
         className="shrink-0 rounded-lg bg-foreground px-3 py-1.5 text-sm font-semibold text-background transition-opacity hover:opacity-90"
       >
         설정하기
-      </Link>
+      </HoverPrefetchLink>
       <button
         onClick={handleDismiss}
         aria-label="알림 안내 닫기"
