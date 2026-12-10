@@ -48,7 +48,7 @@ export default async function PostPage() {
     '@context': 'https://schema.org',
     '@type': 'ItemList',
     name: '기술블로그 모음',
-    description: '140여 개 기업 기술블로그의 최신 글 목록',
+    description: '120여 개 기업 기술블로그의 최신 글 목록',
     numberOfItems: postsData.total,
     itemListOrder: 'https://schema.org/ItemListOrderDescending',
     itemListElement: postsData.posts.slice(0, 20).map((post, index) => ({

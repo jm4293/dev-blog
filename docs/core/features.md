@@ -29,7 +29,7 @@
 
 ### 개요
 
-Cloudflare 크론 Worker가 GitHub Actions 수집 워크플로를 깨우고, 워크플로가 140여 개 기업 블로그의 RSS 피드를 수집해 데이터베이스에 저장합니다.
+Cloudflare 크론 Worker가 GitHub Actions 수집 워크플로를 깨우고, 워크플로가 120여 개 기업 블로그의 RSS 피드를 수집해 데이터베이스에 저장합니다.
 
 ### 실행 주기
 

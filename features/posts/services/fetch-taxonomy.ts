@@ -53,9 +53,30 @@ export async function findTagBySlug(slug: string): Promise<Tag | undefined> {
   return findBySlug(tags, slug, (tag) => tag.name);
 }
 
-/** 슬러그로 활성 회사 조회 (없으면 undefined) */
+/** 수집을 끈 회사까지 포함한 전체 목록 — 슬러그로 회사 랜딩을 찾을 때만 쓴다 */
+const fetchAllCompanies = cache(async (): Promise<CompanySummary[]> => {
+  const supabase = createSupabaseStaticClient();
+
+  const { data, error } = await supabase
+    .from('companies')
+    .select('id, name, name_en, logo_url, blog_url, description')
+    .order('name', { ascending: true });
+
+  if (error) {
+    throw error;
+  }
+
+  return (data as CompanySummary[]) || [];
+});
+
+/**
+ * 슬러그로 회사 조회 (없으면 undefined)
+ * - 수집을 끈(is_active=false) 회사도 찾는다. 그 회사의 예전 글은 글 목록에 계속 나오고
+ *   카드의 회사 링크가 /companies/[slug]로 이어지므로, 활성 회사만 찾으면 그 링크가 404가 된다.
+ * - 회사 목록(/companies)·sitemap·generateStaticParams는 fetchActiveCompanies를 써서 활성 회사만 싣는다.
+ */
 export async function findCompanyBySlug(slug: string): Promise<CompanySummary | undefined> {
-  const companies = await fetchActiveCompanies();
+  const companies = await fetchAllCompanies();
   return findBySlug(companies, slug, companySlug);
 }
 
